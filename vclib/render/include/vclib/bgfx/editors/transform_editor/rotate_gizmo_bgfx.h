@@ -132,9 +132,15 @@ public:
         vcl::Matrix44f gizmoTransform =
             getGizmoTransform(baseTransform, viewMatrix, projMatrix);
 
-        uint32_t xId = (0xFFFD << 16) | ((0 << 14) | meshId);
-        uint32_t yId = (0xFFFD << 16) | ((1 << 14) | meshId);
-        uint32_t zId = (0xFFFD << 16) | ((2 << 14) | meshId);
+        // Lower 16 bits: gizmo object ID (0xFFFD)
+        // Upper 16 bits: custom ID packing axis (bits 14-15) and meshId
+        // (bits 0-13)
+        uint32_t xId =
+            (static_cast<uint32_t>((0u << 14) | meshId) << 16) | 0xFFFDu;
+        uint32_t yId =
+            (static_cast<uint32_t>((1u << 14) | meshId) << 16) | 0xFFFDu;
+        uint32_t zId =
+            (static_cast<uint32_t>((2u << 14) | meshId) << 16) | 0xFFFDu;
 
         drawHandle(viewId, gizmoTransform, 0, DRAW_ID_STATE, xId);
         drawHandle(viewId, gizmoTransform, 1, DRAW_ID_STATE, yId);

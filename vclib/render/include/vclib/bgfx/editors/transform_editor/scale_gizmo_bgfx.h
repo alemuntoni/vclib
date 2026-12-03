@@ -143,9 +143,15 @@ public:
 
     void drawId(uint viewId, const vcl::Matrix44f& gizmoTransform, ushort meshId)
     {
-        uint32_t cornerId     = (0xFFFE << 16) | ((0 << 14) | meshId);
-        uint32_t edgeCenterId = (0xFFFE << 16) | ((1 << 14) | meshId);
-        uint32_t faceCenterId = (0xFFFE << 16) | ((2 << 14) | meshId);
+        // Lower 16 bits: gizmo object ID (0xFFFE)
+        // Upper 16 bits: custom ID packing handle type (bits 14-15) and meshId
+        // (bits 0-13)
+        uint32_t cornerId =
+            (static_cast<uint32_t>((0u << 14) | meshId) << 16) | 0xFFFEu;
+        uint32_t edgeCenterId =
+            (static_cast<uint32_t>((1u << 14) | meshId) << 16) | 0xFFFEu;
+        uint32_t faceCenterId =
+            (static_cast<uint32_t>((2u << 14) | meshId) << 16) | 0xFFFEu;
 
         bgfx::setTransform(gizmoTransform.data());
         mScaleCorners.drawId(viewId, cornerId);

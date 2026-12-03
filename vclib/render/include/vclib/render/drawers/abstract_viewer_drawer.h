@@ -53,9 +53,6 @@ private:
 
     std::map<std::string, GlobalActionCallback> mGlobalActionRegistry;
 
-    // the default id for the viewer drawer is 0
-    uint mId = 0;
-
     DrawableAxis mDrawAxis;
 
     std::function<void(void)> mCustomShortcutToggleAxisCallback = [this]() {
@@ -76,9 +73,6 @@ protected:
         std::make_shared<DrawableObjectVector>();
 
     std::vector<std::shared_ptr<Editor<AbstractViewerDrawer>>> mEditors;
-
-    // the drawer id
-    uint& id() { return mId; }
 
 public:
     using EditorType = Editor<AbstractViewerDrawer>;
@@ -790,6 +784,19 @@ public:
             derived()->update();
     }
 
+    /**
+     * @brief Requests the canvas to read the Object ID, Custom ID, and Element
+     * ID at the given window coordinates.
+     *
+     * @param[in] x: The x coordinate of the point, in window pixels.
+     * @param[in] y: The y coordinate of the point, in window pixels.
+     * @param[in] idCallback: Callback invoked asynchronously with
+     * `(objectId, customId, elementId)`, where `objectId` is unpacked from the
+     * lower 16 bits and `customId` from the upper 16 bits of the first 32-bit
+     * ID target, and `elementId` from the second 32-bit target.
+     * @param[in] radius: Pixel neighborhood radius around `(x, y)` to search
+     * for the closest valid hit.
+     */
     void readElementIdRequest(
         double                                    x,
         double                                    y,
@@ -833,37 +840,37 @@ public:
                 data.size() == static_cast<size_t>(winWidth * winHeight * 8) &&
                 "Buffer size mismatch");
 
-            ushort bestObjectId    = 0xFFFF;
-            ushort bestElementType = 0xFFFF;
-            uint   bestElementId   = 0;
-            double min_dist        = 1e9;
+            ushort bestObjectId  = vcl::USHORT_NULL;
+            ushort bestCustomId  = vcl::USHORT_NULL;
+            uint   bestElementId = 0;
+            double min_dist      = 1e9;
 
             size_t count = data.size() / 8;
             for (size_t i = 0; i < count; ++i) {
-                const uint id_with_type =
+                const uint id_with_custom =
                     *reinterpret_cast<const uint32_t*>(&data[i * 8]);
-                const ushort objectId    = id_with_type >> 16;
-                const ushort elementType = id_with_type & 0xFFFF;
-                const uint   elementId =
+                const uint elementId =
                     *reinterpret_cast<const uint32_t*>(&data[i * 8 + 4]);
 
-                if (objectId != 0xFFFF) {
+                if (id_with_custom != vcl::UINT_NULL) {
                     int    px   = i % winWidth;
                     int    py   = i / winWidth;
                     double dist = (px - clickX) * (px - clickX) +
                                   (py - clickY) * (py - clickY);
                     if (dist < min_dist) {
-                        min_dist        = dist;
-                        bestObjectId    = objectId;
-                        bestElementType = elementType;
-                        bestElementId   = elementId;
+                        min_dist = dist;
+                        bestObjectId =
+                            static_cast<ushort>(id_with_custom & 0xFFFF);
+                        bestCustomId =
+                            static_cast<ushort>(id_with_custom >> 16);
+                        bestElementId = elementId;
                     }
                 }
             }
 
             mReadRequested = false;
 
-            idCallback(bestObjectId, bestElementType, bestElementId);
+            idCallback(bestObjectId, bestCustomId, bestElementId);
             derived()->update();
         };
 

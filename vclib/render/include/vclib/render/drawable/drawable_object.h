@@ -69,9 +69,10 @@ public:
      * It will be called on request when the renderer needs to draw the ID of
      * the object.
      *
-     * @note The `settings.objectId` passed to this function must be pre-shifted
-     * by 16 bits (i.e. `objectId << 16`). The lower 16 bits are reserved for
-     * the element type (e.g., Vertex, Face, Edge).
+     * @note `settings.objectId` (16-bit) is written into the lower 16 bits of
+     * the first 32-bit ID render target; implementations may pack an optional
+     * 16-bit custom ID in its upper 16 bits, and a 32-bit element ID in the
+     * second render target.
      *
      * @param[in] settings: The settings to use to draw the object.
      */

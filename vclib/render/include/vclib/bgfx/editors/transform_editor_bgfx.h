@@ -181,7 +181,7 @@ public:
         this->viewerReadElementIdRequest(
             x,
             y,
-            [this, x, y](ushort objId, ushort elemId, uint primitiveId) {
+            [this, x, y](ushort objId, ushort customId, uint elementId) {
                 if (!mTransformInProgress)
                     return; // aborted
                 if (objId == USHORT_NULL) {
@@ -193,8 +193,8 @@ public:
                 ushort selectedId = dl->selectedObjectId();
 
                 if (objId == 0xFFFE) { // Scale Gizmo
-                    ushort meshId = elemId & 0x3FFF;
-                    ushort type   = elemId >> 14;
+                    ushort meshId = customId & 0x3FFF;
+                    ushort type   = customId >> 14;
                     if (meshId < dl->size()) {
                         mCurrentObjId = meshId;
                         auto mesh     = findMesh(mCurrentObjId);
@@ -202,7 +202,7 @@ public:
                             if (mSettings.enableScale) {
                                 mActiveTransform = ActiveTransform::SCALE;
                                 mScaleGizmo.calculateAnchor(
-                                    type, primitiveId, mesh);
+                                    type, elementId, mesh);
                                 mAnchorDepth =
                                     project(
                                         mScaleGizmo.anchorPointInWorld(mesh))
@@ -225,8 +225,8 @@ public:
                     }
                 }
                 else if (objId == 0xFFFC) { // Translate Gizmo
-                    ushort meshId = elemId & 0x3FFF;
-                    ushort axisId = elemId >> 14;
+                    ushort meshId = customId & 0x3FFF;
+                    ushort axisId = customId >> 14;
                     if (meshId < dl->size()) {
                         mCurrentObjId = meshId;
                         auto mesh     = findMesh(mCurrentObjId);
@@ -256,8 +256,8 @@ public:
                     }
                 }
                 else if (objId == 0xFFFD) { // Rotate Gizmo
-                    ushort meshId = elemId & 0x3FFF;
-                    ushort axisId = elemId >> 14;
+                    ushort meshId = customId & 0x3FFF;
+                    ushort axisId = customId >> 14;
                     if (meshId < dl->size()) {
                         mCurrentObjId = meshId;
                         auto mesh     = findMesh(mCurrentObjId);
