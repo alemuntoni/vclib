@@ -22,11 +22,28 @@
 #include <vclib/mesh.h>
 #include <vclib/space/core.h>
 
+#include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <set>
 #include <string>
 
 namespace vcl {
+
+namespace detail {
+
+inline Image imageFromLoadedData(
+    const std::shared_ptr<unsigned char>& data,
+    int                                   w,
+    int                                   h)
+{
+    if (!data) {
+        return Image();
+    }
+    return Image(data.get(), w, h);
+}
+
+} // namespace detail
 
 /**
  * @brief Returns the set of image formats supported for loading.
@@ -53,9 +70,9 @@ inline std::set<FileFormat> loadImageFormats()
 }
 
 inline std::shared_ptr<unsigned char> loadImageData(
-    const std::string& filename,
-    int&               w,
-    int&               h)
+    const std::string&    filename,
+    [[maybe_unused]] int& w,
+    [[maybe_unused]] int& h)
 {
     FileFormat ff = FileInfo::fileFormat(filename);
 
@@ -73,14 +90,62 @@ inline std::shared_ptr<unsigned char> loadImageData(
     throw UnknownFileFormatException(ff.extensions().front());
 }
 
+/**
+ * @brief Loads raw RGBA8 image pixel data from an encoded image buffer in
+ * memory.
+ *
+ * @param[in] buffer: Pointer to the encoded image bytes in memory.
+ * @param[in] size: Size of the encoded image buffer in bytes.
+ * @param[out] w: Width of the loaded image in pixels.
+ * @param[out] h: Height of the loaded image in pixels.
+ * @return A shared pointer to the decoded RGBA8 pixel data, or nullptr if
+ * decoding fails or no image backend is available.
+ */
+inline std::shared_ptr<unsigned char> loadImageData(
+    const void*           buffer,
+    std::size_t           size,
+    [[maybe_unused]] int& w,
+    [[maybe_unused]] int& h)
+{
+    if (!buffer || size == 0) {
+        return nullptr;
+    }
+
+#ifdef VCLIB_WITH_QT
+    if (auto ptr = qt::loadImageData(buffer, size, w, h)) {
+        return ptr;
+    }
+#endif
+
+#ifdef VCLIB_WITH_STB
+    if (auto ptr = stb::loadImageData(buffer, size, w, h)) {
+        return ptr;
+    }
+#endif
+    return nullptr;
+}
+
 inline Image loadImage(const std::string& filename)
 {
-    int  w, h;
+    int  w    = 0;
+    int  h    = 0;
     auto data = loadImageData(filename, w, h);
-    if (!data) {
-        return Image();
-    }
-    return Image(data.get(), w, h);
+    return detail::imageFromLoadedData(data, w, h);
+}
+
+/**
+ * @brief Loads an Image from an encoded image buffer in memory.
+ *
+ * @param[in] buffer: Pointer to the encoded image bytes in memory.
+ * @param[in] size: Size of the encoded image buffer in bytes.
+ * @return The loaded Image, or a null Image if decoding fails.
+ */
+inline Image loadImage(const void* buffer, std::size_t size)
+{
+    int  w    = 0;
+    int  h    = 0;
+    auto data = loadImageData(buffer, size, w, h);
+    return detail::imageFromLoadedData(data, w, h);
 }
 
 /**
@@ -88,7 +153,8 @@ inline Image loadImage(const std::string& filename)
  *
  * The images are loaded from the given base path (or the mesh base path if
  * `basePath` is left empty), using the paths stored in the texture descriptors
- * of the materials.
+ * of the materials. Absolute paths are used as they are. Images already in the
+ * mesh are not loaded again.
  *
  * @tparam MeshType: The type of the mesh.
  * @tparam LogType: The type of the logger.
@@ -120,7 +186,10 @@ void loadTextureImages(
                 if (!tex.isNull()) {
                     // if not already loaded
                     if (mesh.textureImage(tex.path()).isNull()) {
-                        Image img = loadImage(basePath + tex.path());
+                        const bool absolute =
+                            std::filesystem::path(tex.path()).is_absolute();
+                        Image img = loadImage(
+                            absolute ? tex.path() : basePath + tex.path());
                         if (img.isNull()) {
                             log.log(
                                 LogType::WARNING_LOG,

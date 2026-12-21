@@ -8,6 +8,7 @@
 #ifndef VCL_IMGUI_MESH_VIEWER_IMGUI_DRAWER_H
 #define VCL_IMGUI_MESH_VIEWER_IMGUI_DRAWER_H
 
+#include "icons_codicons.h"
 #include "imgui_helpers.h"
 
 #include <vclib/imgui/gui/editor_frame.h>
@@ -80,7 +81,9 @@ public:
                         ImGui::EndMenu();
                     }
                     if (ImGui::MenuItem(
-                            "Viewer Settings", nullptr, &mShowViewerSettings)) {
+                            ICON_CI_SETTINGS_GEAR " Viewer Settings",
+                            nullptr,
+                            &mShowViewerSettings)) {
                         if (mShowViewerSettings) {
                             std::string panName = viewerSettings.panoramaPath;
                             std::strncpy(
@@ -98,7 +101,10 @@ public:
 
             // Viewer Settings Window
             if (mShowViewerSettings) {
-                if (ImGui::Begin("Viewer Settings", &mShowViewerSettings)) {
+                if (ImGui::Begin(
+                        ICON_CI_SETTINGS_GEAR
+                        " Viewer Settings###ViewerSettings",
+                        &mShowViewerSettings)) {
                     // exposure slider
                     float exposure = viewerSettings.exposure;
                     if (ImGui::SliderFloat(
@@ -178,8 +184,13 @@ public:
             }
         }
 
-        // draw imgui
-        ImGui::Begin("Meshes");
+        // On the first frame the viewport work area still includes the menu.
+        const auto* viewport = ImGui::GetMainViewport();
+        const float top = viewport->Pos.y + ImGui::GetFrameHeight() + 10.0f;
+        ImGui::SetNextWindowPos(
+            ImVec2(viewport->Pos.x + 10.0f, top), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(300, 0), ImGuiCond_FirstUseEver);
+        ImGui::Begin(ICON_CI_LAYERS " Meshes###Meshes");
 
         // mesh table
         {
@@ -208,17 +219,14 @@ public:
         ImGui::End();
 
         // floating editors toolbar
-        drawToolbar();
+        drawToolbar(ImVec2(viewport->Pos.x + viewport->Size.x - 10.0f, top));
     }
 
 private:
-    void drawToolbar()
+    void drawToolbar(const ImVec2& toolbarPos)
     {
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        ImVec2               toolbarPos =
-            ImVec2(viewport->WorkPos.x + 10.0f, viewport->WorkPos.y + 10.0f);
-
-        ImGui::SetNextWindowPos(toolbarPos, ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowPos(
+            toolbarPos, ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
         ImGui::SetNextWindowBgAlpha(0.85f);
 
         ImGuiWindowFlags flags =
@@ -230,7 +238,7 @@ private:
         if (ImGui::Begin("Toolbar", nullptr, flags)) {
             // axis toggle
             bool axisActive = Base::isAxisVisible();
-            if (ImGui::Button(axisActive ? "[Axis]" : " Axis ")) {
+            if (ImGui::ToggleButton(ICON_CI_COMPASS "##Axis", axisActive)) {
                 Base::toggleAxisVisibility();
             }
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
@@ -240,7 +248,8 @@ private:
 
             // trackball
             bool trackballActive = Base::isTrackBallVisible();
-            if (ImGui::Button(trackballActive ? "[TB]" : " TB ")) {
+            if (ImGui::ToggleButton(
+                    ICON_CI_GLOBE "##Trackball", trackballActive)) {
                 Base::toggleTrackBallVisibility();
             }
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
@@ -250,7 +259,8 @@ private:
 
             // not editing toggle
             bool notEditing = !Base::isEditorsEventsEnabled();
-            if (ImGui::Button(notEditing ? "[ NE ]" : "  NE  ")) {
+            if (ImGui::ToggleButton(
+                    ICON_CI_CIRCLE_SLASH "##NotEditing", notEditing)) {
                 Base::toggleEditorsEventsEnabled();
             }
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
@@ -331,8 +341,7 @@ private:
             [&](bool vis) { settings.setPoints(VISIBLE, vis); });
 
         // shape
-        ImGui::Text("Shape:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Shape:");
         ImGui::RadioButton(
             "Circle",
             [&] { return settings.isPoints(SHAPE_CIRCLE); },
@@ -350,8 +359,7 @@ private:
             });
 
         // shading
-        ImGui::Text("Shading:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Shading:");
         ImGui::BeginDisabled(!settings.canPoints(SHADING_VERT));
         ImGui::RadioButton(
             "Vertex",
@@ -371,8 +379,7 @@ private:
             });
 
         // color
-        ImGui::Text("Color:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Color:");
         const char* pointColorNames[]           = {"Vertex", "Mesh", "User"};
         const std::array<bool, 3> colorSelected = {
             settings.isPoints(COLOR_VERTEX),
@@ -428,9 +435,7 @@ private:
         ImGui::EndDisabled();
 
         // point size
-        ImGui::Text("Size:");
-        // set the width of the window minus the width of the label
-        ImGui::SameLine();
+        ImGui::RowLabel("Size:");
         ImGui::SetNextItemWidth(-10);
         ImGui::SliderFloat(
             "##PointSize",
@@ -482,8 +487,7 @@ private:
              settings.isSurface(SHADING_NORMAL_MAP) +
              settings.isSurface(SHADING_FLAT) +
              settings.isSurface(SHADING_NONE)) == 1);
-        ImGui::Text("Shading:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Shading:");
         ImGui::RadioButton(
             "Smooth",
             [&] { return settings.isSurface(SHADING_SMOOTH); },
@@ -531,8 +535,7 @@ private:
             toUnderlying(COLOR_USER) - toUnderlying(COLOR_VERTEX) + 1;
         // exclude shading and selection options
 
-        ImGui::Text("Color:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Color:");
         const char* surfColorNames[CS_COUNT] = {
             "Vertex", "Face", "Mesh", "PerVertexTex", "PerWedgeTex", "User"};
 
@@ -630,8 +633,7 @@ private:
             ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoAlpha);
 
         // backface
-        ImGui::Text("Backface:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Backface:");
         ImGui::RadioButton(
             "Single",
             [&] { return settings.isSurface(BACKFACE_SINGLE); },
@@ -677,8 +679,7 @@ private:
         assert(
             settings.isWireframe(SHADING_VERT) !=
             settings.isWireframe(SHADING_NONE));
-        ImGui::Text("Shading:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Shading:");
         ImGui::RadioButton(
             "Vertex",
             [&] { return settings.isWireframe(SHADING_VERT); },
@@ -696,8 +697,7 @@ private:
             });
 
         // color
-        ImGui::Text("Color:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Color:");
         const char*               wireColorNames[] = {"Vertex", "Mesh", "User"};
         const std::array<bool, 3> colorSelected    = {
             settings.isWireframe(COLOR_VERTEX),
@@ -751,9 +751,7 @@ private:
         ImGui::EndDisabled();
 
         // wireframe size
-        ImGui::Text("Size:");
-        // set the width of the window minus the width of the label
-        ImGui::SameLine();
+        ImGui::RowLabel("Size:");
         ImGui::SetNextItemWidth(-10);
         ImGui::SliderFloat(
             "##WireframeSize",
@@ -783,8 +781,7 @@ private:
         assert(
             (settings.isEdges(SHADING_SMOOTH) + settings.isEdges(SHADING_FLAT) +
              settings.isEdges(SHADING_NONE)) == 1);
-        ImGui::Text("Shading:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Shading:");
         ImGui::BeginDisabled(!settings.canEdges(SHADING_SMOOTH));
         ImGui::RadioButton(
             "Smooth",
@@ -816,8 +813,7 @@ private:
         ImGui::EndDisabled();
 
         // color
-        ImGui::Text("Color:");
-        ImGui::SameLine();
+        ImGui::RowLabel("Color:");
         const char* edgeColorNames[] = {"Vertex", "Edge", "Mesh", "User"};
         const std::array<bool, 4> colorSelected = {
             settings.isEdges(COLOR_VERTEX),
@@ -878,9 +874,7 @@ private:
         ImGui::EndDisabled();
 
         // edge size
-        ImGui::Text("Size:");
-        // set the width of the window minus the width of the label
-        ImGui::SameLine();
+        ImGui::RowLabel("Size:");
         ImGui::SetNextItemWidth(-10);
         ImGui::SliderFloat(
             "##EdgeSize",
