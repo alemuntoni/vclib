@@ -130,6 +130,8 @@ struct OcornutImguiContext
 				{
 				case ImTextureStatus_WantCreate:
 					{
+						IM_ASSERT(texData->Format == ImTextureFormat_RGBA32);
+
 						ImGui::TextureBgfx tex =
 						{
 							.handle = bgfx::createTexture2D(
@@ -137,7 +139,7 @@ struct OcornutImguiContext
 								, (uint16_t)texData->Height
 								, false
 								, 1
-								, bgfx::TextureFormat::BGRA8
+								, bgfx::TextureFormat::RGBA8
 								, 0
 								),
 							.flags  = IMGUI_FLAGS_ALPHA_BLEND,
