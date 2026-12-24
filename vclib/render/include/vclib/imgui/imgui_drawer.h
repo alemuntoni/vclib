@@ -12,6 +12,8 @@
 #include <vclib/render/drawers/event_drawer.h>
 #include <vclib/render/window_managers.h>
 
+#include <cmath>
+
 // Include the render backand imgui implementation
 #ifdef VCLIB_RENDER_BACKEND_OPENGL2
 #include <imgui/backends/imgui_impl_opengl2.h>
@@ -50,7 +52,8 @@ class ImGuiDrawer : public BlockerEventDrawer<DerivedRenderApp>
 #endif
 
     // each drawer owns its own context, backends operate on the current one
-    ImGuiContext* mContext = nullptr;
+    ImGuiContext* mContext  = nullptr;
+    float         mDpiScale = 1.0f;
 
 protected:
     using DRA = DerivedRenderApp;
@@ -95,9 +98,6 @@ public:
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
         // Enable Gamepad Controls
         // io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-        // setup modern ImGui style and fonts (before the first frame)
-        setupModernStyle();
-        setupModernFonts(16.0f);
 
 #ifdef VCLIB_WITH_GLFW
         if constexpr (DRA::WINDOW_MANAGER_ID == WindowManagerId::GLFW_WINDOW) {
@@ -124,6 +124,13 @@ public:
 #endif // VCLIB_RENDER_BACKEND_*
         }
 #endif // VCLIB_WITH_QT
+
+        // Setup modern ImGui style and fonts after platform backend init (so
+        // ImGui_ImplGlfw_GetContentScaleForWindow() can detect Wayland) and
+        // before the first ImGui::NewFrame().
+        mDpiScale = queryDpiScale();
+        setupModernStyle(mDpiScale);
+        setupModernFonts(16.0f);
     }
 
     // releases the imgui backends and context bound to the window
@@ -149,7 +156,8 @@ public:
         ImGui::DestroyContext(mContext);
         if (previous != mContext)
             ImGui::SetCurrentContext(previous);
-        mContext = nullptr;
+        mContext  = nullptr;
+        mDpiScale = 1.0f;
 
 #ifdef VCLIB_RENDER_BACKEND_BGFX
         // never create the context here: if it has been shut down, the view
@@ -165,6 +173,7 @@ public:
     virtual void onDraw(uint viewId)
     {
         ImGui::SetCurrentContext(mContext);
+        updateDpiScale();
 
         // imgui frame
 #ifdef VCLIB_RENDER_BACKEND_OPENGL2
@@ -272,6 +281,30 @@ protected:
     ImGuiContext* imguiContext() const { return mContext; }
 
 private:
+    float queryDpiScale() const
+    {
+#ifdef VCLIB_WITH_GLFW
+        if constexpr (DRA::WINDOW_MANAGER_ID == WindowManagerId::GLFW_WINDOW) {
+            if (GLFWwindow* win = derived()->glfwWindow()) {
+                const float scale =
+                    ImGui_ImplGlfw_GetContentScaleForWindow(win);
+                if (scale > 0.0f)
+                    return scale;
+            }
+        }
+#endif
+        return mDpiScale > 0.0f ? mDpiScale : 1.0f;
+    }
+
+    void updateDpiScale()
+    {
+        const float scale = queryDpiScale();
+        if (std::abs(scale - mDpiScale) > 1e-3f) {
+            setupModernStyle(scale);
+            mDpiScale = scale;
+        }
+    }
+
     bool wantCapture(bool mouse = true)
     {
         ImGui::SetCurrentContext(mContext);

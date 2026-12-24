@@ -244,7 +244,7 @@ private:
                 std::begin(colorSelected), std::end(colorSelected), true)));
         assert(idx >= 0 && idx < 3);
 
-        ImGui::SetNextItemWidth(-40);
+        ImGui::SetNextItemWidth(-scaled(40.0f));
         if (ImGui::BeginCombo("##ComboPointColor", pointColorNames[idx])) {
             for (int n = 0; n < IM_ARRAYSIZE(pointColorNames); n++) {
                 const bool selected = (n == idx);
@@ -283,7 +283,7 @@ private:
         ImGui::EndDisabled();
 
         ImGui::RowLabel("Size:");
-        ImGui::SetNextItemWidth(-10);
+        ImGui::SetNextItemWidth(-scaled(10.0f));
         ImGui::SliderFloat(
             "##PointSize",
             [&] { return settings.pointWidth(); },
@@ -392,7 +392,7 @@ private:
                 std::begin(colorSelected), std::end(colorSelected), true)));
         assert(idx >= 0 && idx < int(CS_COUNT));
 
-        ImGui::SetNextItemWidth(-40);
+        ImGui::SetNextItemWidth(-scaled(40.0f));
         if (ImGui::BeginCombo("##ComboSurfColor", surfColorNames[idx])) {
             for (int n = 0; n < int(CS_COUNT); n++) {
                 const bool selected = (n == idx);
@@ -540,7 +540,7 @@ private:
                 std::begin(colorSelected), std::end(colorSelected), true)));
         assert(idx >= 0 && idx < 3);
 
-        ImGui::SetNextItemWidth(-40);
+        ImGui::SetNextItemWidth(-scaled(40.0f));
         if (ImGui::BeginCombo("##ComboWireColor", wireColorNames[idx])) {
             for (int n = 0; n < IM_ARRAYSIZE(wireColorNames); n++) {
                 const bool selected = (n == idx);
@@ -579,7 +579,7 @@ private:
         ImGui::EndDisabled();
 
         ImGui::RowLabel("Size:");
-        ImGui::SetNextItemWidth(-10);
+        ImGui::SetNextItemWidth(-scaled(10.0f));
         ImGui::SliderFloat(
             "##WireframeSize",
             [&] { return settings.wireframeWidth(); },
@@ -651,7 +651,7 @@ private:
                 std::begin(colorSelected), std::end(colorSelected), true)));
         assert(idx >= 0 && idx < 4);
 
-        ImGui::SetNextItemWidth(-40);
+        ImGui::SetNextItemWidth(-scaled(40.0f));
         if (ImGui::BeginCombo("##ComboEdgeColor", edgeColorNames[idx])) {
             for (int n = 0; n < IM_ARRAYSIZE(edgeColorNames); n++) {
                 const bool selected = (n == idx);
@@ -696,7 +696,7 @@ private:
         ImGui::EndDisabled();
 
         ImGui::RowLabel("Size:");
-        ImGui::SetNextItemWidth(-10);
+        ImGui::SetNextItemWidth(-scaled(10.0f));
         ImGui::SliderFloat(
             "##EdgeSize",
             [&] { return settings.edgesWidth(); },

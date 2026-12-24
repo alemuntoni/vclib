@@ -800,7 +800,7 @@ private:
 
         // Top dockable toolbar right below the menu bar
         const float topRatio = std::clamp(
-            42.0f / std::max(1.0f, dockSpaceSize.y), 0.04f, 0.16f);
+            scaled(42.0f) / std::max(1.0f, dockSpaceSize.y), 0.04f, 0.16f);
         ImGui::DockBuilderSplitNode(
             centerId, ImGuiDir_Up, topRatio, &topId, &centerId);
         if (ImGuiDockNode* topNode = ImGui::DockBuilderGetNode(topId)) {

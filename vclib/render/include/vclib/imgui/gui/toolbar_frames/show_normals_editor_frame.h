@@ -51,7 +51,7 @@ public:
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Show Normals");
 
-        ImGui::SameLine(0, 2);
+        ImGui::SameLine(0.0f, scaled(2.0f));
         if (ImGui::ToolbarDropdownButton(ICON_CI_CHEVRON_DOWN "##SNSettings")) {
             ImGui::OpenPopup("##SNSettingsPopup");
         }
@@ -74,7 +74,7 @@ private:
             "None", "Selected Object", "Visible Objects", "All Objects"};
         int currentMode = vcl::toUnderlying(sts.editMode);
         ImGui::RowLabel("Apply to:");
-        ImGui::SetNextItemWidth(150);
+        ImGui::SetNextItemWidth(scaled(150.0f));
         if (ImGui::BeginCombo("##SNEditMode", editModeNames[currentMode])) {
             for (int n = 0; n < IM_ARRAYSIZE(editModeNames); n++) {
                 bool selected = (n == currentMode);
@@ -124,7 +124,7 @@ private:
         // Length Ratio
         float lengthRatio = sts.normalLengthRatio;
         ImGui::RowLabel("Length Ratio:");
-        ImGui::SetNextItemWidth(150);
+        ImGui::SetNextItemWidth(scaled(150.0f));
         if (ImGui::SliderFloat(
                 "##SNLengthRatio", &lengthRatio, 0.0f, 1.0f, "%.2f")) {
             sts.normalLengthRatio = lengthRatio;
@@ -134,7 +134,7 @@ private:
         // Lines width
         float thickness = sts.thickness;
         ImGui::RowLabel("Lines Width:");
-        ImGui::SetNextItemWidth(150);
+        ImGui::SetNextItemWidth(scaled(150.0f));
         if (ImGui::SliderFloat(
                 "##SNThickness", &thickness, 1.0f, 10.0f, "%.1f")) {
             sts.thickness = thickness;

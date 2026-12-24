@@ -71,7 +71,7 @@ public:
 
         auto nextItem = [&](float spacing = 4.0f) {
             if (horizontal) {
-                ImGui::SameLine(0.0f, spacing);
+                ImGui::SameLine(0.0f, scaled(spacing));
             }
         };
 

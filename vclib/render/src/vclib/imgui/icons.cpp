@@ -7,6 +7,7 @@
 
 #include <vclib/imgui/icons.h>
 
+#include <vclib/imgui/style.h>
 #include <vclib/io/image/load.h>
 
 #include <imgui/imgui_internal.h>
@@ -213,9 +214,9 @@ void clearContextRects(ContextIconCache& cache)
 
 } // namespace
 
-bool getIcon(Icon icon, float logicalSize, IconAtlasEntry& outEntry)
+bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
 {
-    if (static_cast<std::size_t>(icon) >= ICON_COUNT || logicalSize <= 0.0f)
+    if (static_cast<std::size_t>(icon) >= ICON_COUNT || size <= 0.0f)
         return false;
 
     ImGuiContext* ctx = ImGui::GetCurrentContext();
@@ -236,9 +237,10 @@ bool getIcon(Icon icon, float logicalSize, IconAtlasEntry& outEntry)
     const float fbScale = std::max(
         1.0f,
         std::max(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y));
+    const float densityKey = fbScale * uiScale();
 
-    const uint requestedPx = std::max(
-        1u, static_cast<uint>(std::lround(logicalSize * fbScale)));
+    const uint requestedPx =
+        std::max(1u, static_cast<uint>(std::lround(size * fbScale)));
     const uint srcMaxDim =
         static_cast<uint>(std::max(decoded.width, decoded.height));
     const uint atlasPx = std::min(requestedPx, srcMaxDim);
@@ -260,13 +262,13 @@ bool getIcon(Icon icon, float logicalSize, IconAtlasEntry& outEntry)
         // to the previous atlas and must not be reused.
         cache.rects.clear();
         cache.atlas    = atlas;
-        cache.dpiScale = fbScale;
+        cache.dpiScale = densityKey;
     }
-    else if (std::abs(cache.dpiScale - fbScale) > 1e-3f) {
+    else if (std::abs(cache.dpiScale - densityKey) > 1e-3f) {
         // Window moved across displays with different DPI scaling: discard old
         // density rects so the new ones pack cleanly at the new physical size.
         clearContextRects(cache);
-        cache.dpiScale = fbScale;
+        cache.dpiScale = densityKey;
     }
 
     const uint64_t    key = makeRectKey(icon, atlasPx);

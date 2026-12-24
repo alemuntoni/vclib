@@ -50,18 +50,19 @@ struct IconAtlasEntry
 
 /**
  * @brief Retrieves (and lazily packs into the active ImGui font atlas) the
- * built-in icon @p icon rasterized for @p logicalSize at the current
- * framebuffer DPI scale.
+ * built-in icon @p icon rasterized for @p size at the current framebuffer DPI
+ * scale.
  *
  * Must be called while a valid ImGui context is current.
  *
  * @param[in] icon: The built-in icon identifier.
- * @param[in] logicalSize: Desired display size in ImGui logical pixels (used
- * with `io.DisplayFramebufferScale` to pick the exact physical atlas size).
+ * @param[in] size: Desired display size in current ImGui coordinate units
+ * (same units passed to `ImGui::Image` / `ImGui::ImageButton`; multiplied by
+ * `io.DisplayFramebufferScale` to pick the exact physical atlas size).
  * @param[out] outEntry: Receives the current `ImTextureRef` and UV coordinates.
  * @return true if the icon is ready to render, false otherwise.
  */
-bool getIcon(Icon icon, float logicalSize, IconAtlasEntry& outEntry);
+bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry);
 
 } // namespace vcl::imgui
 

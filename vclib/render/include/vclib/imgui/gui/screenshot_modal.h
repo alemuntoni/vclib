@@ -134,7 +134,8 @@ public:
         const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
         ImGui::SetNextWindowPos(
             center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(540.0f, 0.0f), ImGuiCond_Appearing);
+        ImGui::SetNextWindowSize(
+            scaled(ImVec2(540.0f, 0.0f)), ImGuiCond_Appearing);
 
         bool openModal = true;
         if (ImGui::BeginPopupModal(
@@ -142,10 +143,11 @@ public:
             ImGui::TextUnformatted("Output File");
             const bool showBrowse =
                 static_cast<bool>(mOnBrowse) && hasNativeFileDialog();
-            const float browseBtnW = showBrowse ? 104.0f : 0.0f;
+            const float browseBtnW = showBrowse ? scaled(104.0f) : 0.0f;
             const float spacing =
                 showBrowse ? ImGui::GetStyle().ItemSpacing.x : 0.0f;
-            ImGui::SetNextItemWidth(std::max(200.0f, 510.0f - browseBtnW - spacing));
+            ImGui::SetNextItemWidth(
+                std::max(scaled(200.0f), scaled(510.0f) - browseBtnW - spacing));
             const bool enterPressed = ImGui::InputText(
                 "##ScreenshotFilePath",
                 mFilePathBuffer,
@@ -164,13 +166,13 @@ public:
             ImGui::Spacing();
             ImGui::RowLabel("Screen Multiplier:");
 #ifdef VCLIB_RENDER_BACKEND_BGFX
-            ImGui::SetNextItemWidth(160.0f);
+            ImGui::SetNextItemWidth(scaled(160.0f));
             ImGui::SliderInt("##ScreenshotMultiplier", &mMultiplier, 1, 10, "%dx");
             mMultiplier = std::clamp(mMultiplier, 1, 10);
 #else
             mMultiplier = 1;
             ImGui::BeginDisabled();
-            ImGui::SetNextItemWidth(160.0f);
+            ImGui::SetNextItemWidth(scaled(160.0f));
             ImGui::SliderInt("##ScreenshotMultiplier", &mMultiplier, 1, 10, "%dx");
             ImGui::EndDisabled();
             ImGui::SameLine();
@@ -193,12 +195,12 @@ public:
             const bool pathNonEmpty = (mFilePathBuffer[0] != '\0');
             ImGui::BeginDisabled(!pathNonEmpty);
             const bool saveClicked = ImGui::Button(
-                ICON_CI_SAVE " Save", ImVec2(110.0f, 0.0f));
+                ICON_CI_SAVE " Save", scaled(ImVec2(110.0f, 0.0f)));
             ImGui::EndDisabled();
 
             ImGui::SameLine();
             const bool cancelClicked =
-                ImGui::Button("Cancel", ImVec2(110.0f, 0.0f));
+                ImGui::Button("Cancel", scaled(ImVec2(110.0f, 0.0f)));
 
             if ((saveClicked || (enterPressed && pathNonEmpty)) &&
                 pathNonEmpty) {

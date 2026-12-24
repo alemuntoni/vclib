@@ -9,6 +9,7 @@
 #define VCL_IMGUI_IMGUI_HELPERS_H
 
 #include <vclib/imgui/icons.h>
+#include <vclib/imgui/style.h>
 #include <vclib/space/core/color.h>
 
 #include <algorithm>
@@ -119,18 +120,20 @@ inline bool IconButton(
     const ImVec2&    iconSize = ImVec2(20.0f, 20.0f),
     const ImVec4&    tintCol  = ImVec4(1.0f, 1.0f, 1.0f, 1.0f))
 {
+    const ImVec2               drawSize = vcl::imgui::scaled(iconSize);
     vcl::imgui::IconAtlasEntry entry;
-    const float                logicalSize = std::max(iconSize.x, iconSize.y);
-    if (!vcl::imgui::getIcon(icon, logicalSize, entry)) {
+    const float                maxDim = std::max(drawSize.x, drawSize.y);
+    if (!vcl::imgui::getIcon(icon, maxDim, entry)) {
         const ImVec2 pad = ImGui::GetStyle().FramePadding;
         return ImGui::Button(
-            strId, ImVec2(iconSize.x + pad.x * 2.0f, iconSize.y + pad.y * 2.0f));
+            strId,
+            ImVec2(drawSize.x + pad.x * 2.0f, drawSize.y + pad.y * 2.0f));
     }
 
     return ImGui::ImageButton(
         strId,
         entry.texRef,
-        iconSize,
+        drawSize,
         entry.uv0,
         entry.uv1,
         ImVec4(0.0f, 0.0f, 0.0f, 0.0f),
@@ -176,7 +179,8 @@ inline bool ToolbarIconToggleButton(
     bool             active,
     float            iconPx = 20.0f)
 {
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 4.0f));
+    ImGui::PushStyleVar(
+        ImGuiStyleVar_FramePadding, vcl::imgui::scaled(ImVec2(4.0f, 4.0f)));
     const bool clicked = ImGui::IconToggleButton(
         strId, icon, active, ImVec2(iconPx, iconPx));
     ImGui::PopStyleVar();
@@ -192,9 +196,10 @@ inline bool ToolbarToggleButton(
     bool        active,
     float       buttonPx = 28.0f)
 {
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 4.0f));
-    const bool clicked =
-        ImGui::ToggleButton(label, active, ImVec2(buttonPx, buttonPx));
+    ImGui::PushStyleVar(
+        ImGuiStyleVar_FramePadding, vcl::imgui::scaled(ImVec2(4.0f, 4.0f)));
+    const bool clicked = ImGui::ToggleButton(
+        label, active, vcl::imgui::scaled(ImVec2(buttonPx, buttonPx)));
     ImGui::PopStyleVar();
     return clicked;
 }
@@ -205,8 +210,10 @@ inline bool ToolbarToggleButton(
  */
 inline bool ToolbarDropdownButton(const char* label, float heightPx = 28.0f)
 {
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 4.0f));
-    const bool clicked = ImGui::Button(label, ImVec2(18.0f, heightPx));
+    ImGui::PushStyleVar(
+        ImGuiStyleVar_FramePadding, vcl::imgui::scaled(ImVec2(2.0f, 4.0f)));
+    const bool clicked =
+        ImGui::Button(label, vcl::imgui::scaled(ImVec2(18.0f, heightPx)));
     ImGui::PopStyleVar();
     return clicked;
 }

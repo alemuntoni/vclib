@@ -511,7 +511,7 @@ public:
             ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
             ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
             ImGui::PushStyleVar(
-                ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 2.0f));
+                ImGuiStyleVar_WindowPadding, scaled(ImVec2(8.0f, 2.0f)));
             if (ImGui::Begin("##VCLibStatusBar", nullptr, statusFlags)) {
                 mStatusBarCallback();
             }
@@ -534,9 +534,9 @@ public:
             if (customPadding) {
                 ImGui::PushStyleVar(
                     ImGuiStyleVar_WindowPadding,
-                    ImVec2(
+                    scaled(ImVec2(
                         mPanels[i].windowPadding.x(),
-                        mPanels[i].windowPadding.y()));
+                        mPanels[i].windowPadding.y())));
             }
 
             bool       open  = mPanels[i].visible;
@@ -897,7 +897,7 @@ private:
 
         if (hasEntryInArea(DockArea::TOP)) {
             const float topRatio = std::clamp(
-                mTopDefaultHeightPx / std::max(1.0f, dockSpaceSize.y),
+                scaled(mTopDefaultHeightPx) / std::max(1.0f, dockSpaceSize.y),
                 0.04f,
                 0.20f);
             ImGui::DockBuilderSplitNode(

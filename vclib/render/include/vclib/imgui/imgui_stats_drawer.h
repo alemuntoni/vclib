@@ -9,6 +9,7 @@
 #define VCL_IMGUI_IMGUI_STATS_DRAWER_H
 
 #include <imgui/imgui.h>
+#include <vclib/imgui/style.h>
 #include <vclib/render/drawers/plain_drawer.h>
 
 #include <algorithm>
@@ -176,7 +177,7 @@ public:
             nullptr,
             -5.0f,
             120.0f,
-            ImVec2(200, 0));
+            scaled(ImVec2(200.0f, 0.0f)));
 
         // Display framerate
         ImGui::Text(

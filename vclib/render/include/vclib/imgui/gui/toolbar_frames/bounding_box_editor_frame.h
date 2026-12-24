@@ -46,7 +46,7 @@ public:
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Show Bounding Box");
 
-        ImGui::SameLine(0, 2);
+        ImGui::SameLine(0.0f, scaled(2.0f));
         if (ImGui::ToolbarDropdownButton(ICON_CI_CHEVRON_DOWN "##BBSettings")) {
             ImGui::OpenPopup("##BBSettingsPopup");
         }
@@ -69,7 +69,7 @@ private:
             "None", "Selected Object", "Visible Objects", "All Objects"};
         int currentMode = vcl::toUnderlying(sts.editMode);
         ImGui::RowLabel("Apply to:");
-        ImGui::SetNextItemWidth(130);
+        ImGui::SetNextItemWidth(scaled(130.0f));
         if (ImGui::BeginCombo("##BBEditMode", editModeNames[currentMode])) {
             for (int n = 0; n < IM_ARRAYSIZE(editModeNames); n++) {
                 bool selected = (n == currentMode);
@@ -87,7 +87,7 @@ private:
         // Lines width
         float thickness = sts.thickness;
         ImGui::RowLabel("Lines Width:");
-        ImGui::SetNextItemWidth(130);
+        ImGui::SetNextItemWidth(scaled(130.0f));
         if (ImGui::SliderFloat(
                 "##BBThickness", &thickness, 1.0f, 10.0f, "%.1f")) {
             sts.thickness = thickness;

@@ -18,9 +18,15 @@
 
 namespace vcl::imgui {
 
-void setupModernStyle()
+void setupModernStyle(float dpiScale)
 {
     ImGuiStyle& style = ImGui::GetStyle();
+    // Preserve font base size and user main scale across dynamic DPI resets.
+    const float prevFontSizeBase  = style.FontSizeBase;
+    const float prevFontScaleMain = style.FontScaleMain;
+    style                         = ImGuiStyle();
+    style.FontSizeBase            = prevFontSizeBase;
+    style.FontScaleMain           = prevFontScaleMain;
     ImGui::StyleColorsDark(&style);
 
     // Geometry & spacing (clean flat VS Code Dark+ aesthetic)
@@ -122,6 +128,13 @@ void setupModernStyle()
 
     c[ImGuiCol_TextSelectedBg] = ImVec4(0.15f, 0.31f, 0.47f, 0.75f);
     c[ImGuiCol_NavCursor]      = accent;
+
+    if (dpiScale > 0.0f) {
+        if (dpiScale > 1.0f) {
+            style.ScaleAllSizes(dpiScale);
+        }
+        style.FontScaleDpi = dpiScale;
+    }
 }
 
 void setupModernFonts(float fontSize)

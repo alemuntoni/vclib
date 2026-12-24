@@ -8,6 +8,7 @@
 #ifndef VCL_IMGUI_FILE_DIALOG_H
 #define VCL_IMGUI_FILE_DIALOG_H
 
+#include <vclib/imgui/style.h>
 #include <vclib/render/window_managers.h>
 
 #include <imgui/imgui.h>
@@ -159,14 +160,15 @@ public:
         const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
         ImGui::SetNextWindowPos(
             center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(520.0f, 0.0f), ImGuiCond_Appearing);
+        ImGui::SetNextWindowSize(
+            scaled(ImVec2(520.0f, 0.0f)), ImGuiCond_Appearing);
 
         if (ImGui::BeginPopupModal(
                 POPUP_ID, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextUnformatted(mTitle.c_str());
             ImGui::Separator();
 
-            ImGui::SetNextItemWidth(480.0f);
+            ImGui::SetNextItemWidth(scaled(480.0f));
             const bool enterPressed = ImGui::InputText(
                 "##FallbackFilePath",
                 mPathBuffer,
@@ -176,12 +178,13 @@ public:
             ImGui::Spacing();
             const bool pathNonEmpty = (mPathBuffer[0] != '\0');
             ImGui::BeginDisabled(!pathNonEmpty);
-            const bool okClicked = ImGui::Button("OK", ImVec2(100.0f, 0.0f));
+            const bool okClicked =
+                ImGui::Button("OK", scaled(ImVec2(100.0f, 0.0f)));
             ImGui::EndDisabled();
 
             ImGui::SameLine();
             const bool cancelClicked =
-                ImGui::Button("Cancel", ImVec2(100.0f, 0.0f));
+                ImGui::Button("Cancel", scaled(ImVec2(100.0f, 0.0f)));
 
             if ((okClicked || (enterPressed && pathNonEmpty)) && pathNonEmpty) {
                 const std::string selected(mPathBuffer);

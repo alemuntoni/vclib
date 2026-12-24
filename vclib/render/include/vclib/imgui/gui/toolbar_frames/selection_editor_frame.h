@@ -52,7 +52,7 @@ public:
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Vertex Selection");
 
-        ImGui::SameLine(0, 2);
+        ImGui::SameLine(0.0f, scaled(2.0f));
         if (ImGui::ToolbarIconToggleButton(
                 "##FSel", vcl::imgui::Icon::SELECT_FACE, fSel)) {
             fSel                    = !fSel;
@@ -64,7 +64,7 @@ public:
             ImGui::SetTooltip("Face Selection");
 
         // small settings popup button
-        ImGui::SameLine(0, 2);
+        ImGui::SameLine(0.0f, scaled(2.0f));
         if (ImGui::ToolbarDropdownButton(
                 ICON_CI_CHEVRON_DOWN "##SelSettings")) {
             ImGui::OpenPopup("##SelSettingsPopup");
@@ -88,7 +88,7 @@ private:
             "None", "Selected Object", "Visible Objects", "All Objects"};
         int currentMode = vcl::toUnderlying(sts.editMode);
         ImGui::RowLabel("Apply to:");
-        ImGui::SetNextItemWidth(130);
+        ImGui::SetNextItemWidth(scaled(130.0f));
         if (ImGui::BeginCombo("##SelEditMode", editModeNames[currentMode])) {
             for (int n = 0; n < IM_ARRAYSIZE(editModeNames); n++) {
                 bool selected = (n == currentMode);

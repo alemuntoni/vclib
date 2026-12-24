@@ -126,7 +126,7 @@ public:
             (showBrowse ? btnW + spacing : 0.0f) + loadBtnW + spacing +
             btnW + spacing;
         ImGui::SetNextItemWidth(
-            std::max(120.0f, ImGui::GetContentRegionAvail().x - extraW));
+            std::max(scaled(120.0f), ImGui::GetContentRegionAvail().x - extraW));
         const bool enterPressed = ImGui::InputText(
             "##PanoramaPath",
             mPanoramaPathBuffer,
