@@ -8,10 +8,12 @@
 #ifndef VCL_IMGUI_IMGUI_HELPERS_H
 #define VCL_IMGUI_IMGUI_HELPERS_H
 
+#include <vclib/imgui/icons.h>
+#include <vclib/space/core/color.h>
+
+#include <algorithm>
 #include <functional>
 #include <imgui/imgui.h>
-
-#include <vclib/space/core/color.h>
 
 namespace ImGui {
 
@@ -99,6 +101,63 @@ inline bool ToggleButton(
     }
 
     const bool clicked = ImGui::Button(label, size);
+
+    if (active) {
+        ImGui::PopStyleColor(3);
+    }
+
+    return clicked;
+}
+
+/**
+ * @brief Draws an image button using a built-in embedded VCLib icon packed in
+ * the active ImGui font atlas at the current HiDPI scale.
+ */
+inline bool IconButton(
+    const char*      strId,
+    vcl::imgui::Icon icon,
+    const ImVec2&    iconSize = ImVec2(20.0f, 20.0f),
+    const ImVec4&    tintCol  = ImVec4(1.0f, 1.0f, 1.0f, 1.0f))
+{
+    vcl::imgui::IconAtlasEntry entry;
+    const float                logicalSize = std::max(iconSize.x, iconSize.y);
+    if (!vcl::imgui::getIcon(icon, logicalSize, entry)) {
+        const ImVec2 pad = ImGui::GetStyle().FramePadding;
+        return ImGui::Button(
+            strId, ImVec2(iconSize.x + pad.x * 2.0f, iconSize.y + pad.y * 2.0f));
+    }
+
+    return ImGui::ImageButton(
+        strId,
+        entry.texRef,
+        iconSize,
+        entry.uv0,
+        entry.uv1,
+        ImVec4(0.0f, 0.0f, 0.0f, 0.0f),
+        tintCol);
+}
+
+/**
+ * @brief Draws a toggleable image button using a built-in embedded VCLib icon,
+ * highlighting its background when @p active is true.
+ */
+inline bool IconToggleButton(
+    const char*      strId,
+    vcl::imgui::Icon icon,
+    bool             active,
+    const ImVec2&    iconSize = ImVec2(20.0f, 20.0f),
+    const ImVec4&    tintCol  = ImVec4(1.0f, 1.0f, 1.0f, 1.0f))
+{
+    if (active) {
+        const ImVec4 activeCol =
+            ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+        const ImVec4 hoverCol = ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive);
+        ImGui::PushStyleColor(ImGuiCol_Button, activeCol);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hoverCol);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, activeCol);
+    }
+
+    const bool clicked = ImGui::IconButton(strId, icon, iconSize, tintCol);
 
     if (active) {
         ImGui::PopStyleColor(3);
