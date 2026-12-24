@@ -282,6 +282,23 @@ if(VCLIB_BUILD_MODULE_RENDER)
         OFF
     )
     include(imgui.cmake)
+
+    ### NFDe (native file dialogs for ImGui)
+    if(TARGET vclib-3rd-imgui)
+        option(
+            VCLIB_ALLOW_DOWNLOAD_NFDE
+            "Allow use of downloaded NFDe source"
+            ON
+        )
+        cmake_dependent_option(
+            VCLIB_ALLOW_INSTALL_NFDE
+            "Allow install NFDe source"
+            ON
+            "VCLIB_ALLOW_INSTALL_3RDPARTY_LIBRARIES"
+            OFF
+        )
+        include(nfde.cmake)
+    endif()
 endif()
 
 if(VCLIB_BUILD_MODULE_BINDINGS)
