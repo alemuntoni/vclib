@@ -13,10 +13,12 @@
 #endif
 
 #include <vclib/imgui/dock_window.h>
+#include <vclib/imgui/file_dialog.h>
 #include <vclib/imgui/gui/drawable_object_vector_panel.h>
 #include <vclib/imgui/gui/editor_frame.h>
 #include <vclib/imgui/gui/logger_panel.h>
 #include <vclib/imgui/gui/mesh_render_settings_panel.h>
+#include <vclib/imgui/gui/screenshot_modal.h>
 #include <vclib/imgui/gui/toolbar_frames/bounding_box_editor_frame.h>
 #include <vclib/imgui/gui/toolbar_frames/info_editor_frame.h>
 #include <vclib/imgui/gui/toolbar_frames/selection_editor_frame.h>
@@ -28,6 +30,8 @@
 #include <vclib/render/concepts/drawable_object.h>
 #include <vclib/render/drawable/drawable_object_vector.h>
 #include <vclib/render/editors/object_selector_editor.h>
+#include <vclib/render/settings.h>
+#include <vclib/render/settings/dialog_directories.h>
 #include <vclib/render/settings/render_mode.h>
 #include <vclib/render/settings/viewer_settings.h>
 
@@ -99,7 +103,10 @@ private:
     ViewerSettingsPanel       mViewerSettingsPanel;
     ToolbarPanel              mToolbarPanel;
     LoggerPanel               mLoggerPanel;
+    ScreenshotModal           mScreenshotModal;
+    FileDialogFallbackModal   mFileDialogFallback;
 
+    std::string  mSettingsFilePath;
     LayoutPreset mLayoutPreset = LayoutPreset::VSCODE;
 
 public:
@@ -120,6 +127,7 @@ public:
         setupIniPersistence();
         setupViewer();
         setupPanels();
+        setupOverlays();
         setupMenuBar();
         applyPresetLayoutBuilder();
     }
@@ -424,6 +432,17 @@ public:
         updateGUI();
     }
 
+    /**
+     * @brief Opens the "Save Screenshot" modal dialog (with multiplier and
+     * native file picker).
+     */
+    void openScreenshotDialog()
+    {
+        mScreenshotModal.open(
+            vcl::dialogDirectory("SaveScreenshot", mSettingsFilePath));
+        updateGUI();
+    }
+
     /// Shows the host OS window.
     void show() { mWindow.show(); }
 
@@ -488,6 +507,8 @@ private:
             const std::filesystem::path configDir =
                 vcl::appConfigDirectory("vclib");
             std::filesystem::create_directories(configDir);
+            mSettingsFilePath =
+                (configDir / vcl::RENDER_SETTINGS_FILE_NAME).string();
             mWindow.setIniFilename(
                 (configDir / "imgui_mesh_viewer.ini").string());
         }
@@ -502,6 +523,11 @@ private:
         mViewer.setDefaultDockArea(DockArea::CENTER);
         mViewer.setClosable(false);
         mViewer.setDrawableObjectVector(mDrawableObjectVector);
+
+        mViewer.registerGlobalAction(
+            "Take Screenshot",
+            {Key::S, {KeyModifier::CONTROL}},
+            [this]() { openScreenshotDialog(); });
 
         mViewer.registerGlobalAction(
             "Toggle Sidebar",
@@ -585,6 +611,60 @@ private:
         mWindow.addDockPanel(std::move(viewerSettingsPanel));
     }
 
+    void setupOverlays()
+    {
+        mScreenshotModal.setOnBrowseCallback([this]() {
+            const std::string currentPath = mScreenshotModal.filePath();
+            mWindow.deferAction([this, currentPath]() {
+                FileDialogOptions opts;
+                opts.title = "Save Screenshot";
+
+                const std::filesystem::path p(currentPath);
+                if (!currentPath.empty() && p.has_parent_path()) {
+                    opts.defaultPath = p.parent_path().string();
+                    opts.defaultName = p.filename().string();
+                }
+                else {
+                    opts.defaultPath = vcl::dialogDirectory(
+                        "SaveScreenshot", mSettingsFilePath);
+                    opts.defaultName = "screenshot.png";
+                }
+                opts.filters      = {{"Image Files", "png,jpg,jpeg,bmp"}};
+                opts.parentWindow = mWindow.nativeParentWindow();
+
+                if (auto selected = saveFileDialog(opts)) {
+                    mScreenshotModal.setFilePath(*selected);
+                    mWindow.update();
+                }
+            });
+        });
+
+        mScreenshotModal.setOnSaveCallback(
+            [this](const std::string& filename, uint multiplier) {
+                const std::filesystem::path p(filename);
+                if (p.has_parent_path()) {
+                    vcl::setDialogDirectory(
+                        "SaveScreenshot",
+                        p.parent_path().string(),
+                        mSettingsFilePath);
+                }
+                mViewer.screenshot(filename, multiplier);
+                mWindow.update();
+            });
+
+        mWindow.setOverlayCallback([this]() {
+            const Point2d pxSize = mViewer.viewportSizePx();
+            const uint    vw     = pxSize.x() > 0.0 ?
+                                       static_cast<uint>(pxSize.x()) :
+                                       mViewer.width();
+            const uint    vh     = pxSize.y() > 0.0 ?
+                                       static_cast<uint>(pxSize.y()) :
+                                       mViewer.height();
+            mScreenshotModal.draw(vw, vh);
+            mFileDialogFallback.draw();
+        });
+    }
+
     void setupMenuBar()
     {
         mWindow.setMenuBarCallback([this]() {
@@ -641,6 +721,11 @@ private:
                 }
 
                 ImGui::Separator();
+                if (ImGui::MenuItem(
+                        ICON_CI_DEVICE_CAMERA " Take Screenshot...",
+                        "Ctrl+S")) {
+                    openScreenshotDialog();
+                }
                 if (ImGui::MenuItem("Fit Scene", "R")) {
                     fitScene();
                 }
