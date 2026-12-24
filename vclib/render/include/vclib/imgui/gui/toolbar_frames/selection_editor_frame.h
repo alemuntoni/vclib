@@ -42,7 +42,8 @@ public:
         bool vSel = selSettings.selectVertices;
         bool fSel = selSettings.selectFaces;
 
-        if (ImGui::ToggleButton(ICON_CI_CIRCLE_FILLED "##VSel", vSel)) {
+        if (ImGui::ToolbarIconToggleButton(
+                "##VSel", vcl::imgui::Icon::SELECT_VERTEX, vSel)) {
             vSel                       = !vSel;
             selSettings.selectVertices = vSel;
             mEditor->setActive(vSel || fSel);
@@ -52,7 +53,8 @@ public:
             ImGui::SetTooltip("Vertex Selection");
 
         ImGui::SameLine(0, 2);
-        if (ImGui::ToggleButton(ICON_CI_SYMBOL_STRUCTURE "##FSel", fSel)) {
+        if (ImGui::ToolbarIconToggleButton(
+                "##FSel", vcl::imgui::Icon::SELECT_FACE, fSel)) {
             fSel                    = !fSel;
             selSettings.selectFaces = fSel;
             mEditor->setActive(vSel || fSel);
@@ -63,7 +65,8 @@ public:
 
         // small settings popup button
         ImGui::SameLine(0, 2);
-        if (ImGui::Button(ICON_CI_CHEVRON_DOWN "##SelSettings")) {
+        if (ImGui::ToolbarDropdownButton(
+                ICON_CI_CHEVRON_DOWN "##SelSettings")) {
             ImGui::OpenPopup("##SelSettingsPopup");
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))

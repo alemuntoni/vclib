@@ -8,7 +8,7 @@
 #ifndef VCL_IMGUI_GUI_TOOLBAR_PANEL_H
 #define VCL_IMGUI_GUI_TOOLBAR_PANEL_H
 
-#include "../icons_codicons.h"
+#include "../icons.h"
 #include "../imgui_helpers.h"
 #include "editor_frame.h"
 
@@ -77,7 +77,8 @@ public:
 
         // Axis toggle
         const bool axisActive = viewer.isAxisVisible();
-        if (ImGui::ToggleButton(ICON_CI_COMPASS "##Axis", axisActive)) {
+        if (ImGui::ToolbarIconToggleButton(
+                "##Axis", Icon::SHOW_AXIS, axisActive)) {
             viewer.toggleAxisVisibility();
             viewer.update();
         }
@@ -88,7 +89,8 @@ public:
 
         // Trackball toggle
         const bool trackballActive = viewer.isTrackBallVisible();
-        if (ImGui::ToggleButton(ICON_CI_GLOBE "##Trackball", trackballActive)) {
+        if (ImGui::ToolbarIconToggleButton(
+                "##Trackball", Icon::TRACKBALL, trackballActive)) {
             viewer.toggleTrackBallVisibility();
             viewer.update();
         }
@@ -99,8 +101,8 @@ public:
 
         // Not editing toggle
         const bool notEditing = !viewer.isEditorsEventsEnabled();
-        if (ImGui::ToggleButton(
-                ICON_CI_CIRCLE_SLASH "##NotEditing", notEditing)) {
+        if (ImGui::ToolbarIconToggleButton(
+                "##NotEditing", Icon::NOT_EDITING, notEditing)) {
             viewer.toggleEditorsEventsEnabled();
             viewer.update();
         }

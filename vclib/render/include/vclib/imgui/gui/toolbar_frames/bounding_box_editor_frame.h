@@ -39,14 +39,15 @@ public:
             return;
 
         bool bbActive = mEditor->isActive();
-        if (ImGui::ToggleButton(ICON_CI_PRIMITIVE_SQUARE "##BB", bbActive)) {
+        if (ImGui::ToolbarIconToggleButton(
+                "##BB", vcl::imgui::Icon::BBOX, bbActive)) {
             mEditor->setActive(!bbActive);
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Show Bounding Box");
 
         ImGui::SameLine(0, 2);
-        if (ImGui::Button(ICON_CI_CHEVRON_DOWN "##BBSettings")) {
+        if (ImGui::ToolbarDropdownButton(ICON_CI_CHEVRON_DOWN "##BBSettings")) {
             ImGui::OpenPopup("##BBSettingsPopup");
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))

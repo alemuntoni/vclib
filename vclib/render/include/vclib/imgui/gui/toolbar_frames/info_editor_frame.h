@@ -39,14 +39,15 @@ public:
             return;
 
         bool active = mEditor->isActive();
-        if (ImGui::ToggleButton(ICON_CI_INFO "##Info", active)) {
+        if (ImGui::ToolbarToggleButton(ICON_CI_INFO "##Info", active)) {
             mEditor->setActive(!active);
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Info Tool");
 
         ImGui::SameLine(0, 2);
-        if (ImGui::Button(ICON_CI_CHEVRON_DOWN "##InfoSettings")) {
+        if (ImGui::ToolbarDropdownButton(
+                ICON_CI_CHEVRON_DOWN "##InfoSettings")) {
             ImGui::OpenPopup("##InfoSettingsPopup");
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))

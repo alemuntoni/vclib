@@ -44,14 +44,15 @@ public:
             return;
 
         bool snActive = mEditor->isActive();
-        if (ImGui::ToggleButton(ICON_CI_ARROW_UP "##SN", snActive)) {
+        if (ImGui::ToolbarIconToggleButton(
+                "##SN", vcl::imgui::Icon::SHOW_NORMALS, snActive)) {
             mEditor->setActive(!snActive);
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Show Normals");
 
         ImGui::SameLine(0, 2);
-        if (ImGui::Button(ICON_CI_CHEVRON_DOWN "##SNSettings")) {
+        if (ImGui::ToolbarDropdownButton(ICON_CI_CHEVRON_DOWN "##SNSettings")) {
             ImGui::OpenPopup("##SNSettingsPopup");
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))

@@ -166,6 +166,51 @@ inline bool IconToggleButton(
     return clicked;
 }
 
+/**
+ * @brief Draws a square toolbar toggle button with a built-in embedded icon
+ * using compact uniform padding (`iconPx + 8` logical pixels on each side).
+ */
+inline bool ToolbarIconToggleButton(
+    const char*      strId,
+    vcl::imgui::Icon icon,
+    bool             active,
+    float            iconPx = 20.0f)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 4.0f));
+    const bool clicked = ImGui::IconToggleButton(
+        strId, icon, active, ImVec2(iconPx, iconPx));
+    ImGui::PopStyleVar();
+    return clicked;
+}
+
+/**
+ * @brief Draws a square toolbar toggle button with a text/Codicon glyph sized
+ * to match `ToolbarIconToggleButton`.
+ */
+inline bool ToolbarToggleButton(
+    const char* label,
+    bool        active,
+    float       buttonPx = 28.0f)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 4.0f));
+    const bool clicked =
+        ImGui::ToggleButton(label, active, ImVec2(buttonPx, buttonPx));
+    ImGui::PopStyleVar();
+    return clicked;
+}
+
+/**
+ * @brief Draws a slim toolbar dropdown/settings chevron button height-matched
+ * to `ToolbarIconToggleButton`.
+ */
+inline bool ToolbarDropdownButton(const char* label, float heightPx = 28.0f)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 4.0f));
+    const bool clicked = ImGui::Button(label, ImVec2(18.0f, heightPx));
+    ImGui::PopStyleVar();
+    return clicked;
+}
+
 } // namespace ImGui
 
 #endif // VCL_IMGUI_IMGUI_HELPERS_H
