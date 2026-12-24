@@ -547,6 +547,9 @@ private:
         });
         mMeshRenderSettingsPanel.setOnSettingsUpdatedCallback(
             [this]() { mWindow.update(); });
+        mViewerSettingsPanel.setOnBrowsePanoramaCallback([this]() {
+            openPanoramaDialog();
+        });
         mLoggerPanel.setOnUpdatedCallback([this]() { mWindow.update(); });
 
         // Toolbar (dockable, top by default)
@@ -609,6 +612,48 @@ private:
             }
         };
         mWindow.addDockPanel(std::move(viewerSettingsPanel));
+    }
+
+    void openPanoramaDialog()
+    {
+        FileDialogOptions opts;
+        opts.title = "Load Panorama";
+        opts.defaultPath =
+            vcl::dialogDirectory("LoadPanorama", mSettingsFilePath);
+        opts.filters      = {{"HDR Images", "hdr,exr,ktx,dds"}};
+        opts.parentWindow = mWindow.nativeParentWindow();
+
+        if (hasNativeFileDialog()) {
+            mWindow.deferAction([this, opts = std::move(opts)]() {
+                if (auto selected = openFileDialog(opts)) {
+                    applyPanoramaFile(*selected);
+                }
+            });
+        }
+        else {
+            mFileDialogFallback.open(
+                opts, [this](const std::string& selected) {
+                    applyPanoramaFile(selected);
+                });
+            updateGUI();
+        }
+    }
+
+    void applyPanoramaFile(const std::string& filename)
+    {
+        if (filename.empty())
+            return;
+
+        const std::filesystem::path p(filename);
+        if (p.has_parent_path()) {
+            vcl::setDialogDirectory(
+                "LoadPanorama", p.parent_path().string(), mSettingsFilePath);
+        }
+
+        ViewerSettings settings = mViewer.viewerSettings();
+        settings.panoramaPath   = filename;
+        mViewer.setViewerSettings(settings);
+        mWindow.update();
     }
 
     void setupOverlays()

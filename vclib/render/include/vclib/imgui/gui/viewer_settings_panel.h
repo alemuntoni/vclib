@@ -8,6 +8,7 @@
 #ifndef VCL_IMGUI_GUI_VIEWER_SETTINGS_PANEL_H
 #define VCL_IMGUI_GUI_VIEWER_SETTINGS_PANEL_H
 
+#include "../icons_codicons.h"
 #include "../imgui_helpers.h"
 
 #include <vclib/render/settings/render_mode.h>
@@ -16,6 +17,7 @@
 #include <imgui/imgui.h>
 
 #include <cstring>
+#include <functional>
 #include <string>
 
 namespace vcl::imgui {
@@ -28,11 +30,21 @@ namespace vcl::imgui {
  */
 class ViewerSettingsPanel
 {
-    char        mPanoramaPathBuffer[1024] = "";
-    std::string mLastSyncedPanoramaPath;
+    char                  mPanoramaPathBuffer[1024] = "";
+    std::string           mLastSyncedPanoramaPath;
+    std::function<void()> mOnBrowsePanorama;
 
 public:
     ViewerSettingsPanel() = default;
+
+    /**
+     * @brief Sets a callback invoked when the user clicks the Browse button
+     * next to the Panorama Path field (e.g. to open a native file dialog).
+     */
+    void setOnBrowsePanoramaCallback(std::function<void()> callback)
+    {
+        mOnBrowsePanorama = std::move(callback);
+    }
 
     /**
      * @brief Draws the viewer settings controls inside the current ImGui
@@ -104,16 +116,53 @@ public:
         }
 
         // Panorama path
-        ImGui::InputText(
-            "Panorama Path",
+        ImGui::RowLabel("Panorama:");
+        const bool  showBrowse = static_cast<bool>(mOnBrowsePanorama);
+        const float spacing    = ImGui::GetStyle().ItemSpacing.x;
+        const float btnW       = ImGui::GetFrameHeight();
+        const float loadBtnW   = ImGui::CalcTextSize("Load").x +
+                               ImGui::GetStyle().FramePadding.x * 2.0f;
+        const float extraW =
+            (showBrowse ? btnW + spacing : 0.0f) + loadBtnW + spacing +
+            btnW + spacing;
+        ImGui::SetNextItemWidth(
+            std::max(120.0f, ImGui::GetContentRegionAvail().x - extraW));
+        const bool enterPressed = ImGui::InputText(
+            "##PanoramaPath",
             mPanoramaPathBuffer,
-            IM_ARRAYSIZE(mPanoramaPathBuffer));
+            IM_ARRAYSIZE(mPanoramaPathBuffer),
+            ImGuiInputTextFlags_EnterReturnsTrue);
+
+        if (showBrowse) {
+            ImGui::SameLine();
+            if (ImGui::Button(ICON_CI_FOLDER "##BrowsePanorama")) {
+                mOnBrowsePanorama();
+            }
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+                ImGui::SetTooltip("Browse Panorama...");
+        }
+
         ImGui::SameLine();
-        if (ImGui::Button("Load")) {
+        if (ImGui::Button("Load##LoadPanorama") || enterPressed) {
             settings.panoramaPath   = std::string(mPanoramaPathBuffer);
             mLastSyncedPanoramaPath = settings.panoramaPath;
             changed                 = true;
         }
+
+        const bool hasPanorama = !settings.panoramaPath.empty();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!hasPanorama);
+        if (ImGui::Button(ICON_CI_CLOSE "##ClearPanorama")) {
+            settings.panoramaPath             = "";
+            settings.imageBasedLighting       = false;
+            settings.renderBackgroundPanorama = false;
+            mLastSyncedPanoramaPath.clear();
+            mPanoramaPathBuffer[0] = '\0';
+            changed                = true;
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("Clear Panorama");
+        ImGui::EndDisabled();
 
         // Background color
         if (ImGui::ColorEdit4(
@@ -125,7 +174,6 @@ public:
         }
 
         // Panorama-dependent options
-        const bool hasPanorama = !settings.panoramaPath.empty();
         ImGui::BeginDisabled(!hasPanorama);
 
         if (ImGui::Checkbox(
@@ -145,6 +193,20 @@ public:
         }
 
         ImGui::EndDisabled();
+
+        ImGui::Separator();
+        if (ImGui::Button("Reset Defaults##ViewerSettingsReset")) {
+            settings.renderMode               = vcl::RenderMode::CLASSIC;
+            settings.imageBasedLighting       = false;
+            settings.renderBackgroundPanorama = false;
+            settings.exposure                 = 1.0f;
+            settings.toneMapping = vcl::ViewerSettings::ToneMapping::ACES_HILL;
+            settings.backgroundColor = vcl::Color::DarkGray;
+            settings.panoramaPath    = "";
+            mLastSyncedPanoramaPath.clear();
+            mPanoramaPathBuffer[0] = '\0';
+            changed                = true;
+        }
 
         return changed;
     }
