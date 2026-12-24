@@ -13,12 +13,14 @@
 #endif
 
 #include <vclib/imgui/dock_host.h>
+#include <vclib/imgui/file_dialog.h>
 #include <vclib/imgui/imgui_dock_drawer.h>
 #include <vclib/render/canvas.h>
 #include <vclib/render/render_app.h>
 
 #include <functional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace vcl::imgui {
@@ -157,6 +159,36 @@ public:
 
     /// Rebuilds the default dock layout on the next rendered frame.
     void resetLayout() { mApp.resetLayout(); }
+
+    /**
+     * @brief Schedules @p action to execute safely outside the current ImGui
+     * frame and native paint callback (e.g. for blocking native file dialogs).
+     */
+    void deferAction(std::function<void()> action)
+    {
+        mApp.deferAction(std::move(action));
+    }
+
+    /**
+     * @brief Returns a parent window descriptor suitable for native OS file
+     * dialogs.
+     */
+    FileDialogParentWindow nativeParentWindow() const
+    {
+        const auto& wm = static_cast<const WindowManagerT<HostApp>&>(mApp);
+        FileDialogParentWindow parent;
+        if constexpr (std::is_pointer_v<decltype(wm.winId())>) {
+            parent.handle = wm.winId();
+        }
+        else {
+            parent.handle = reinterpret_cast<void*>(wm.winId());
+        }
+        parent.type = wm.handleType();
+        parent.isCocoaNSWindow =
+            (WindowManagerT<HostApp>::WINDOW_MANAGER_ID ==
+             WindowManagerId::GLFW_WINDOW);
+        return parent;
+    }
 
     /**
      * @brief Registers a dockable GUI panel and returns its index in

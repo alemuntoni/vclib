@@ -11,6 +11,10 @@
 #include "dock_host.h"
 #include "imgui_drawer.h"
 
+#ifdef VCLIB_WITH_QT
+#include <QTimer>
+#endif
+
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 
@@ -99,6 +103,10 @@ private:
     // Extra repaint frames requested on event-driven hosts (Qt) after layout
     // transitions
     uint mLayoutSettleFrames = 0;
+
+    // Actions deferred until after the current ImGui/render frame completes
+    // (used on GLFW hosts; Qt hosts schedule directly via QTimer::singleShot).
+    std::vector<std::function<void()>> mDeferredActions;
 
 protected:
     using DRA = DerivedRenderApp;
@@ -194,6 +202,29 @@ public:
     {
         mLayoutSettleFrames = std::max(mLayoutSettleFrames, frames);
         derived()->update();
+    }
+
+    /**
+     * @brief Schedules @p action to execute safely outside the current ImGui
+     * frame and native paint callback.
+     *
+     * Use this when launching blocking OS dialogs (e.g. native file pickers)
+     * from ImGui buttons or menus so nested OS event loops cannot re-enter
+     * `ImGui::NewFrame()` or `QWidget::paintEvent()` / `paintGL()`.
+     */
+    void deferAction(std::function<void()> action)
+    {
+        if (!action)
+            return;
+
+#ifdef VCLIB_WITH_QT
+        if constexpr (DRA::WINDOW_MANAGER_ID == WindowManagerId::QT_WIDGET) {
+            QTimer::singleShot(
+                0, derived(), [fn = std::move(action)]() mutable { fn(); });
+            return;
+        }
+#endif
+        mDeferredActions.push_back(std::move(action));
     }
 
     // --- Panels ---
@@ -383,6 +414,7 @@ public:
         mCapturedWidget      = nullptr;
         mFocusedWidget       = nullptr;
         mCapturedButtonsMask = 0;
+        mDeferredActions.clear();
         mInitialized         = false;
 
         try {
@@ -578,6 +610,13 @@ public:
         if (mLayoutSettleFrames > 0) {
             --mLayoutSettleFrames;
             derived()->update();
+        }
+        if (!mDeferredActions.empty()) {
+            auto actions = std::exchange(mDeferredActions, {});
+            for (auto& action : actions) {
+                if (action)
+                    action();
+            }
         }
     }
 
