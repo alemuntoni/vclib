@@ -69,6 +69,7 @@ public:
         if (mGetter) {
             mTempSettings = mGetter();
         }
+        mPanel.syncPanoramaPath(mTempSettings.panoramaPath);
     }
 
     void draw() override { mPanel.draw(mTempSettings); }
@@ -76,6 +77,7 @@ public:
     void resetToDefaults() override
     {
         ViewerSettingsPanel::resetDefaults(mTempSettings);
+        mPanel.syncPanoramaPath(mTempSettings.panoramaPath);
     }
 
     void applySettings() override

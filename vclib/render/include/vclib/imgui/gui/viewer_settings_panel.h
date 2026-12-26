@@ -47,6 +47,18 @@ public:
     }
 
     /**
+     * @brief Synchronizes the Panorama Path input buffer to @p path, discarding
+     * any uncommitted text typed in the field.
+     */
+    void syncPanoramaPath(const std::string& path)
+    {
+        mLastSyncedPanoramaPath = path;
+        std::strncpy(
+            mPanoramaPathBuffer, path.c_str(), sizeof(mPanoramaPathBuffer) - 1);
+        mPanoramaPathBuffer[sizeof(mPanoramaPathBuffer) - 1] = '\0';
+    }
+
+    /**
      * @brief Draws the viewer settings controls inside the current ImGui
      * window and updates @p settings in place.
      *
@@ -58,12 +70,7 @@ public:
         // Sync the InputText buffer only when settings.panoramaPath changed
         // externally, avoiding overwriting uncommitted user edits each frame.
         if (mLastSyncedPanoramaPath != settings.panoramaPath) {
-            mLastSyncedPanoramaPath = settings.panoramaPath;
-            std::strncpy(
-                mPanoramaPathBuffer,
-                settings.panoramaPath.c_str(),
-                sizeof(mPanoramaPathBuffer) - 1);
-            mPanoramaPathBuffer[sizeof(mPanoramaPathBuffer) - 1] = '\0';
+            syncPanoramaPath(settings.panoramaPath);
         }
 
         bool changed = false;
@@ -156,9 +163,8 @@ public:
             settings.panoramaPath             = "";
             settings.imageBasedLighting       = false;
             settings.renderBackgroundPanorama = false;
-            mLastSyncedPanoramaPath.clear();
-            mPanoramaPathBuffer[0] = '\0';
-            changed                = true;
+            syncPanoramaPath("");
+            changed = true;
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Clear Panorama");
@@ -197,9 +203,8 @@ public:
         ImGui::Separator();
         if (ImGui::Button("Reset Defaults##ViewerSettingsReset")) {
             resetDefaults(settings);
-            mLastSyncedPanoramaPath.clear();
-            mPanoramaPathBuffer[0] = '\0';
-            changed                = true;
+            syncPanoramaPath(settings.panoramaPath);
+            changed = true;
         }
 
         return changed;
