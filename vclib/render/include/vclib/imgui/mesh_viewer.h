@@ -34,6 +34,7 @@
 #include <vclib/render/settings/dialog_directories.h>
 #include <vclib/render/settings/render_mode.h>
 #include <vclib/render/settings/viewer_settings.h>
+#include <vclib/render/undo_redo.h>
 
 #include <vclib/base/system.h>
 
@@ -42,6 +43,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <ranges>
 #include <string>
@@ -330,6 +332,13 @@ public:
     {
         const bool ok = mViewer.removeDrawableObject(id);
         if (ok) {
+            if (!mDrawableObjectVector->empty() &&
+                mDrawableObjectVector->selectedObjectId() >=
+                    mDrawableObjectVector->size()) {
+                mDrawableObjectVector->setSelectedObjectId(
+                    mDrawableObjectVector->size() - 1);
+                mViewer.refreshEditors();
+            }
             mMeshRenderSettingsPanel.selectDefaultTab();
             mWindow.requestLayoutSettle(2);
             updateGUI();
@@ -604,6 +613,37 @@ private:
             mWindow.requestLayoutSettle(2);
             mWindow.update();
         });
+        mMeshListPanel.setRenameFunction(
+            [this](
+                std::shared_ptr<vcl::DrawableObject> obj,
+                const std::string&                   newName) {
+                if (obj && obj->name() != newName) {
+                    auto action = std::make_unique<
+                        vcl::RenameDrawableObjectAction<MeshViewerT>>(
+                        this, obj, obj->name());
+                    mViewer.pushUndoRedoAction(std::move(action));
+
+                    obj->name() = newName;
+                    updateGUI();
+                }
+            });
+        mMeshListPanel.setDeleteFunction(
+            [this](std::shared_ptr<vcl::DrawableObject> obj) {
+                if (!obj)
+                    return;
+                const auto& vector = drawableObjects();
+                auto it = std::find(vector.begin(), vector.end(), obj);
+                if (it != vector.end()) {
+                    const uint index = static_cast<uint>(
+                        std::distance(vector.begin(), it));
+                    auto action = std::make_unique<
+                        vcl::DeleteDrawableObjectAction<MeshViewerT>>(
+                        this, index, obj);
+                    mViewer.pushUndoRedoAction(std::move(action));
+
+                    removeDrawableObject(index);
+                }
+            });
         mMeshRenderSettingsPanel.setOnSettingsUpdatedCallback(
             [this]() { mWindow.update(); });
         mViewerSettingsPanel.setOnBrowsePanoramaCallback([this]() {
@@ -775,9 +815,11 @@ private:
             if (ImGui::BeginMenu("Edit")) {
                 if (ImGui::MenuItem("Undo", "Ctrl+Z")) {
                     mViewer.undo();
+                    mWindow.update();
                 }
                 if (ImGui::MenuItem("Redo", "Ctrl+Y")) {
                     mViewer.redo();
+                    mWindow.update();
                 }
                 ImGui::EndMenu();
             }

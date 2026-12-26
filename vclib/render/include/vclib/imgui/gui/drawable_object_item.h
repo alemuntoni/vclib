@@ -15,6 +15,7 @@
 
 #include <imgui/imgui.h>
 
+#include <cfloat>
 #include <cstdio>
 #include <functional>
 #include <memory>
@@ -35,11 +36,25 @@ class DrawableObjectItem
 public:
     using IconFunction = std::function<IconBadge(const vcl::DrawableObject&)>;
 
+    /**
+     * @brief Active inline-rename state passed when this row is currently being
+     * renamed.
+     */
+    struct RenameContext
+    {
+        std::string& buffer;
+        bool&        focusNextFrame;
+        bool&        wasActive;
+    };
+
     struct DrawResult
     {
         bool selected          = false;
         bool visibilityToggled = false;
         bool isolateVisibility = false;
+        bool renameRequested   = false;
+        bool renameCommitted   = false;
+        bool renameCancelled   = false;
     };
 
     /**
@@ -50,13 +65,19 @@ public:
      * @param[in] isSelected: Whether this top-level row is currently selected.
      * @param[in] iconFunction: Optional callback returning an `IconBadge` for
      * column 2.
-     * @return Interaction result (row selection / visibility toggle / Ctrl+Click
-     * isolation).
+     * @param[in] renameCtx: Non-null only while this row is in inline-rename
+     * mode.
+     * @param[in] contextMenuDrawer: Optional callback invoked inside the
+     * right-click context menu popup for this top-level row.
+     * @return Interaction result (selection, visibility toggle, Ctrl+Click
+     * isolation, rename commit/cancel).
      */
     static DrawResult draw(
         const std::shared_ptr<vcl::DrawableObject>& obj,
         bool                                        isSelected,
-        const IconFunction&                         iconFunction = nullptr)
+        const IconFunction&                         iconFunction = nullptr,
+        RenameContext*                              renameCtx    = nullptr,
+        const std::function<void()>&                contextMenuDrawer = nullptr)
     {
         DrawResult result;
         if (!obj)
@@ -72,9 +93,7 @@ public:
         ImGui::TableSetColumnIndex(0);
 
         ImGuiTreeNodeFlags nodeFlags =
-            ImGuiTreeNodeFlags_SpanAllColumns |
-            ImGuiTreeNodeFlags_OpenOnArrow |
-            ImGuiTreeNodeFlags_OpenOnDoubleClick |
+            ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_OpenOnArrow |
             ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_AllowOverlap;
 
         if (isSelected)
@@ -83,12 +102,22 @@ public:
             nodeFlags |=
                 ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
 
-        const bool nodeOpen = ImGui::TreeNodeEx("##ObjNode", nodeFlags);
+        const bool nodeOpen        = ImGui::TreeNodeEx("##ObjNode", nodeFlags);
+        const bool nodeToggledOpen = ImGui::IsItemToggledOpen();
         const bool nodeClicked =
-            ImGui::IsItemClicked(ImGuiMouseButton_Left) &&
-            !ImGui::IsItemToggledOpen();
+            ImGui::IsItemClicked(ImGuiMouseButton_Left) && !nodeToggledOpen;
+        const bool nodeDoubleClicked =
+            ImGui::IsItemHovered() &&
+            ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
+            !nodeToggledOpen;
         const bool nodeHovered =
             ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip);
+
+        if (contextMenuDrawer &&
+            ImGui::BeginPopupContextItem("##RowContextMenu")) {
+            contextMenuDrawer();
+            ImGui::EndPopup();
+        }
 
         ImGui::SameLine(0.0f, 0.0f);
 
@@ -108,10 +137,50 @@ public:
         }
 
         ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(obj->name().c_str());
 
-        if (nodeClicked && !cbClicked && !cbHovered) {
+        bool inputHovered = false;
+        if (renameCtx) {
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            if (renameCtx->focusNextFrame) {
+                ImGui::SetKeyboardFocusHere();
+                renameCtx->focusNextFrame = false;
+                renameCtx->wasActive      = false;
+            }
+
+            char buf[256];
+            std::snprintf(buf, sizeof(buf), "%s", renameCtx->buffer.c_str());
+
+            const bool enterPressed = ImGui::InputText(
+                "##RenameInput",
+                buf,
+                sizeof(buf),
+                ImGuiInputTextFlags_EnterReturnsTrue |
+                    ImGuiInputTextFlags_AutoSelectAll);
+            renameCtx->buffer = buf;
+
+            inputHovered        = ImGui::IsItemHovered();
+            const bool isActive = ImGui::IsItemActive();
+            if (isActive) {
+                renameCtx->wasActive = true;
+            }
+
+            if (enterPressed) {
+                result.renameCommitted = true;
+            }
+            else if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+                result.renameCancelled = true;
+            }
+            else if (renameCtx->wasActive && !isActive) {
+                // Lost focus / clicked outside after editing -> commit
+                result.renameCommitted = true;
+            }
+        }
+        else {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(obj->name().c_str());
+        }
+
+        if (nodeClicked && !cbClicked && !cbHovered && !inputHovered) {
             result.selected = true;
         }
 
@@ -139,7 +208,12 @@ public:
             }
         }
 
-        if (nodeHovered && !cbHovered && !badgeHovered &&
+        if (!renameCtx && nodeDoubleClicked && !cbClicked && !cbHovered &&
+            !badgeHovered) {
+            result.renameRequested = true;
+        }
+
+        if (nodeHovered && !cbHovered && !inputHovered && !badgeHovered &&
             !obj->info().empty()) {
             ImGui::BeginTooltip();
             ImGui::TextUnformatted(obj->info().c_str());
@@ -264,7 +338,7 @@ private:
                 ImGui::PushID(static_cast<int>(i));
 
                 const std::string idxLabel = std::to_string(i);
-                const bool matOpen =
+                const bool        matOpen =
                     ImGui::TreeNodeEx(idxLabel.c_str(), CHILD_GROUP_FLAGS);
 
                 ImGui::TableSetColumnIndex(1);
@@ -320,7 +394,10 @@ private:
         {
             char buf[32];
             std::snprintf(
-                buf, sizeof(buf), "%.3f", static_cast<double>(material.metallic()));
+                buf,
+                sizeof(buf),
+                "%.3f",
+                static_cast<double>(material.metallic()));
             drawLeafRow("Metallic", buf);
 
             std::snprintf(
