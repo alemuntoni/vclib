@@ -90,6 +90,16 @@ const nfdu8char_t* resolveExistingDirectory(const std::string& path)
     return nullptr;
 }
 
+std::optional<std::string> takeResult(nfdresult_t res, nfdu8char_t* outPath)
+{
+    if (res == NFD_OKAY && outPath != nullptr) {
+        std::string result(outPath);
+        NFD_FreePathU8(outPath);
+        return result;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 bool hasNativeFileDialog()
@@ -114,12 +124,7 @@ std::optional<std::string> openFileDialog(const FileDialogOptions& options)
 
     nfdu8char_t*      outPath = nullptr;
     const nfdresult_t res     = NFD_OpenDialogU8_With(&outPath, &args);
-    if (res == NFD_OKAY && outPath != nullptr) {
-        std::string result(outPath);
-        NFD_FreePathU8(outPath);
-        return result;
-    }
-    return std::nullopt;
+    return takeResult(res, outPath);
 }
 
 std::optional<std::string> saveFileDialog(const FileDialogOptions& options)
@@ -141,12 +146,7 @@ std::optional<std::string> saveFileDialog(const FileDialogOptions& options)
 
     nfdu8char_t*      outPath = nullptr;
     const nfdresult_t res     = NFD_SaveDialogU8_With(&outPath, &args);
-    if (res == NFD_OKAY && outPath != nullptr) {
-        std::string result(outPath);
-        NFD_FreePathU8(outPath);
-        return result;
-    }
-    return std::nullopt;
+    return takeResult(res, outPath);
 }
 
 #else // !VCLIB_WITH_NFDE

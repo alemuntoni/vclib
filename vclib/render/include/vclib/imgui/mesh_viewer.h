@@ -16,6 +16,7 @@
 #include <vclib/imgui/file_dialog.h>
 #include <vclib/imgui/gui/drawable_object_vector_panel.h>
 #include <vclib/imgui/gui/editor_frame.h>
+#include <vclib/imgui/gui/file_dialog_fallback_modal.h>
 #include <vclib/imgui/gui/logger_panel.h>
 #include <vclib/imgui/gui/mesh_render_settings_panel.h>
 #include <vclib/imgui/gui/screenshot_modal.h>
