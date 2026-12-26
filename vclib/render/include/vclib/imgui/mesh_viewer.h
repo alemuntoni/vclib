@@ -23,6 +23,7 @@
 #include <vclib/imgui/gui/settings_dialog/editor_settings_tab_impl.h>
 #include <vclib/imgui/gui/settings_dialog/mesh_render_settings_tab_impl.h>
 #include <vclib/imgui/gui/settings_dialog/settings_dialog_data.h>
+#include <vclib/imgui/gui/settings_dialog/shortcuts_settings_tab.h>
 #include <vclib/imgui/gui/settings_dialog/viewer_settings_tab_impl.h>
 #include <vclib/imgui/gui/toolbar_frames/bounding_box_editor_frame.h>
 #include <vclib/imgui/gui/toolbar_frames/info_editor_frame.h>
@@ -742,6 +743,9 @@ private:
                 [this](std::function<void(const std::string&)> onPicked) {
                     browsePanoramaFile(std::move(onPicked));
                 }));
+        mSettingsData.addTab(
+            std::make_shared<ShortcutsSettingsTab>(
+                [this]() { return mViewer.actionMapGroups(); }));
         setupMeshRenderSettingsTabs(mSettingsData, mDefaultMeshRenderSettings);
 
         mSettingsDialog.setOnAppliedCallback([this]() { mWindow.update(); });
