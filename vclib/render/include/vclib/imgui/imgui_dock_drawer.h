@@ -225,6 +225,7 @@ public:
         }
 #endif
         mDeferredActions.push_back(std::move(action));
+        derived()->update();
     }
 
     // --- Panels ---

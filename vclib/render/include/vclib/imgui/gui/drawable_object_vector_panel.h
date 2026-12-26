@@ -185,8 +185,11 @@ public:
         const uint selectedId = mDrawList->selectedObjectId();
 
         auto renameTarget = mRename.target.lock();
-        if (!renameTarget) {
+        if (!renameTarget ||
+            std::find(mDrawList->begin(), mDrawList->end(), renameTarget) ==
+                mDrawList->end()) {
             mRename.reset();
+            renameTarget.reset();
         }
 
         // Support F2 shortcut to start inline rename when this panel is focused
