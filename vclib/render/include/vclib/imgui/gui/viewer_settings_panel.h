@@ -196,19 +196,28 @@ public:
 
         ImGui::Separator();
         if (ImGui::Button("Reset Defaults##ViewerSettingsReset")) {
-            settings.renderMode               = vcl::RenderMode::CLASSIC;
-            settings.imageBasedLighting       = false;
-            settings.renderBackgroundPanorama = false;
-            settings.exposure                 = 1.0f;
-            settings.toneMapping = vcl::ViewerSettings::ToneMapping::ACES_HILL;
-            settings.backgroundColor = vcl::Color::DarkGray;
-            settings.panoramaPath    = "";
+            resetDefaults(settings);
             mLastSyncedPanoramaPath.clear();
             mPanoramaPathBuffer[0] = '\0';
             changed                = true;
         }
 
         return changed;
+    }
+
+    /**
+     * @brief Resets the visual viewer settings fields to their defaults without
+     * modifying input shortcuts.
+     */
+    static void resetDefaults(vcl::ViewerSettings& settings)
+    {
+        settings.renderMode               = vcl::RenderMode::CLASSIC;
+        settings.imageBasedLighting       = false;
+        settings.renderBackgroundPanorama = false;
+        settings.exposure                 = 1.0f;
+        settings.toneMapping = vcl::ViewerSettings::ToneMapping::ACES_HILL;
+        settings.backgroundColor = vcl::Color::DarkGray;
+        settings.panoramaPath    = "";
     }
 };
 

@@ -19,6 +19,9 @@
 #include <vclib/imgui/gui/logger_panel.h>
 #include <vclib/imgui/gui/mesh_render_settings_panel.h>
 #include <vclib/imgui/gui/screenshot_modal.h>
+#include <vclib/imgui/gui/settings_dialog.h>
+#include <vclib/imgui/gui/settings_dialog/settings_dialog_data.h>
+#include <vclib/imgui/gui/settings_dialog/viewer_settings_tab_impl.h>
 #include <vclib/imgui/gui/toolbar_frames/bounding_box_editor_frame.h>
 #include <vclib/imgui/gui/toolbar_frames/info_editor_frame.h>
 #include <vclib/imgui/gui/toolbar_frames/selection_editor_frame.h>
@@ -111,6 +114,8 @@ private:
     LoggerPanel               mLoggerPanel;
     ScreenshotModal           mScreenshotModal;
     FileDialogFallbackModal   mFileDialogFallback;
+    SettingsDialogData        mSettingsData;
+    SettingsDialog            mSettingsDialog;
 
     std::string             mSettingsFilePath;
     vcl::MeshRenderSettings mDefaultMeshRenderSettings;
@@ -139,6 +144,7 @@ public:
         setupIniPersistence();
         setupViewer();
         loadInitialSettings();
+        setupSettingsDialog();
         setupPanels();
         setupOverlays();
         setupMenuBar();
@@ -528,6 +534,15 @@ public:
     }
 
     /**
+     * @brief Opens the global Settings modal dialog.
+     */
+    void openSettings()
+    {
+        mSettingsDialog.open(mSettingsData, mSettingsFilePath);
+        updateGUI();
+    }
+
+    /**
      * @brief Opens a file dialog to load a camera view from a `.gltf` / `.glb`
      * file and applies it to the viewer.
      */
@@ -661,6 +676,15 @@ protected:
         return mMeshListPanel;
     }
 
+    /**
+     * @brief Registers a custom tab in the global `SettingsDialog` (mirroring
+     * `qt::MeshViewer::addSettingsTab()`).
+     */
+    void addSettingsTab(std::shared_ptr<SettingsDialogTab> tab)
+    {
+        mSettingsData.addTab(std::move(tab));
+    }
+
 private:
     void setupIniPersistence()
     {
@@ -696,6 +720,25 @@ private:
         }
 
         mDefaultMeshRenderSettings = vcl::loadDefaultMeshRenderSettings(j);
+    }
+
+    void setupSettingsDialog()
+    {
+        mSettingsData.addTab(
+            std::make_shared<ViewerSettingsTabImpl>(
+                [this]() { return mViewer.viewerSettings(); },
+                [this](const ViewerSettings& s) { setViewerSettings(s); },
+                [this](std::function<void(const std::string&)> onPicked) {
+                    browsePanoramaFile(std::move(onPicked));
+                }));
+
+        mSettingsDialog.setOnAppliedCallback([this]() { mWindow.update(); });
+        mSettingsDialog.setOnSaveErrorCallback([this](const std::string& msg) {
+            mLoggerPanel.log(LoggerPanel::ERROR_LOG, msg);
+        });
+
+        mToolbarPanel.setOnSettingsClickedCallback(
+            [this]() { openSettings(); });
     }
 
     void setupViewer()
@@ -828,6 +871,13 @@ private:
 
     void openPanoramaDialog()
     {
+        browsePanoramaFile([this](const std::string& selected) {
+            applyPanoramaFile(selected);
+        });
+    }
+
+    void browsePanoramaFile(std::function<void(const std::string&)> onSelected)
+    {
         FileDialogOptions opts;
         opts.title = "Load Panorama";
         opts.defaultPath =
@@ -835,18 +885,33 @@ private:
         opts.filters      = {{"HDR Images", "hdr,exr,ktx,dds"}};
         opts.parentWindow = mWindow.nativeParentWindow();
 
+        auto handlePicked = [this, cb = std::move(onSelected)](
+                                const std::string& selected) {
+            if (selected.empty())
+                return;
+            const std::filesystem::path p(selected);
+            if (p.has_parent_path()) {
+                vcl::setDialogDirectory(
+                    "LoadPanorama",
+                    p.parent_path().string(),
+                    mSettingsFilePath);
+            }
+            if (cb)
+                cb(selected);
+            mWindow.update();
+        };
+
         if (hasNativeFileDialog()) {
-            mWindow.deferAction([this, opts = std::move(opts)]() {
-                if (auto selected = openFileDialog(opts)) {
-                    applyPanoramaFile(*selected);
-                }
-            });
+            mWindow.deferAction(
+                [opts = std::move(opts),
+                 handlePicked = std::move(handlePicked)]() {
+                    if (auto selected = openFileDialog(opts)) {
+                        handlePicked(*selected);
+                    }
+                });
         }
         else {
-            mFileDialogFallback.open(
-                opts, [this](const std::string& selected) {
-                    applyPanoramaFile(selected);
-                });
+            mFileDialogFallback.open(opts, std::move(handlePicked));
             updateGUI();
         }
     }
@@ -962,6 +1027,7 @@ private:
                                        static_cast<uint>(pxSize.y()) :
                                        mViewer.height();
             mScreenshotModal.draw(vw, vh);
+            mSettingsDialog.draw();
             mFileDialogFallback.draw();
         });
     }
@@ -977,6 +1043,10 @@ private:
                 if (ImGui::MenuItem("Redo", "Ctrl+Y")) {
                     mViewer.redo();
                     mWindow.update();
+                }
+                ImGui::Separator();
+                if (ImGui::MenuItem(ICON_CI_SETTINGS_GEAR " Settings...")) {
+                    openSettings();
                 }
                 ImGui::EndMenu();
             }

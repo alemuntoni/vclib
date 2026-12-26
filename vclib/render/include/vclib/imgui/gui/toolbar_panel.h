@@ -9,11 +9,14 @@
 #define VCL_IMGUI_GUI_TOOLBAR_PANEL_H
 
 #include "../icons.h"
+#include "../icons_codicons.h"
 #include "../imgui_helpers.h"
 #include "editor_frame.h"
 
 #include <imgui/imgui.h>
 
+#include <algorithm>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -21,7 +24,8 @@ namespace vcl::imgui {
 
 /**
  * @brief Dockable ImGui toolbar panel containing common viewer toggles (Axis,
- * Trackball, Not Editing) and registered EditorFrameImgui controls.
+ * Trackball, Not Editing), registered EditorFrameImgui controls, and an
+ * optional right/bottom-aligned Settings button.
  *
  * Adapts automatically to horizontal (top/bottom dock) or vertical (left/right
  * dock) orientation based on the available content region.
@@ -29,9 +33,19 @@ namespace vcl::imgui {
 class ToolbarPanel
 {
     std::vector<std::shared_ptr<EditorFrameImgui>> mEditorFrames;
+    std::function<void()>                          mOnSettingsClicked;
 
 public:
     ToolbarPanel() = default;
+
+    /**
+     * @brief Sets a callback invoked when the toolbar's Settings button is
+     * clicked. If unset, the Settings button is hidden.
+     */
+    void setOnSettingsClickedCallback(std::function<void()> callback)
+    {
+        mOnSettingsClicked = std::move(callback);
+    }
 
     /**
      * @brief Appends an editor toolbar frame to be rendered after the built-in
@@ -117,6 +131,36 @@ public:
             ImGui::BeginGroup();
             frame->draw();
             ImGui::EndGroup();
+        }
+
+        if (mOnSettingsClicked) {
+            const float btnPx = scaled(28.0f);
+            if (horizontal) {
+                ImGui::SameLine(0.0f, scaled(6.0f));
+                const float curX    = ImGui::GetCursorPosX();
+                const float targetX = curX + ImGui::GetContentRegionAvail().x - btnPx;
+                if (targetX > curX) {
+                    ImGui::SetCursorPosX(targetX);
+                }
+            }
+            else {
+                const float curY = ImGui::GetCursorPosY() + scaled(6.0f);
+                const float targetY =
+                    ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y -
+                    btnPx;
+                ImGui::SetCursorPosY(std::max(curY, targetY));
+            }
+
+            ImGui::PushStyleVar(
+                ImGuiStyleVar_FramePadding, scaled(ImVec2(4.0f, 4.0f)));
+            if (ImGui::Button(
+                    ICON_CI_SETTINGS_GEAR "##ToolbarSettings",
+                    ImVec2(btnPx, btnPx))) {
+                mOnSettingsClicked();
+            }
+            ImGui::PopStyleVar();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+                ImGui::SetTooltip("Settings");
         }
     }
 };
