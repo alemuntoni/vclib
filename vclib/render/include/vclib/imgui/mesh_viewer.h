@@ -598,8 +598,16 @@ public:
 
         if (hasNativeFileDialog()) {
             mWindow.deferAction([this, opts = std::move(opts)]() {
-                if (auto selected = openFileDialog(opts)) {
-                    applyLoadedCameraFile(*selected);
+                const auto res = openFileDialog(opts);
+                if (res) {
+                    applyLoadedCameraFile(res.path);
+                }
+                else if (res.status == FileDialogStatus::UNAVAILABLE) {
+                    mFileDialogFallback.open(
+                        opts, [this](const std::string& selected) {
+                            applyLoadedCameraFile(selected);
+                        });
+                    updateGUI();
                 }
             });
         }
@@ -628,8 +636,16 @@ public:
 
         if (hasNativeFileDialog()) {
             mWindow.deferAction([this, opts = std::move(opts)]() {
-                if (auto selected = saveFileDialog(opts)) {
-                    applySavedCameraFile(*selected);
+                const auto res = saveFileDialog(opts);
+                if (res) {
+                    applySavedCameraFile(res.path);
+                }
+                else if (res.status == FileDialogStatus::UNAVAILABLE) {
+                    mFileDialogFallback.open(
+                        opts, [this](const std::string& selected) {
+                            applySavedCameraFile(selected);
+                        });
+                    updateGUI();
                 }
             });
         }
@@ -948,10 +964,16 @@ private:
 
         if (hasNativeFileDialog()) {
             mWindow.deferAction(
-                [opts = std::move(opts),
-                 handlePicked = std::move(handlePicked)]() {
-                    if (auto selected = openFileDialog(opts)) {
-                        handlePicked(*selected);
+                [this,
+                 opts         = std::move(opts),
+                 handlePicked = std::move(handlePicked)]() mutable {
+                    const auto res = openFileDialog(opts);
+                    if (res) {
+                        handlePicked(res.path);
+                    }
+                    else if (res.status == FileDialogStatus::UNAVAILABLE) {
+                        mFileDialogFallback.open(opts, std::move(handlePicked));
+                        updateGUI();
                     }
                 });
         }
@@ -1043,8 +1065,17 @@ private:
                 opts.filters      = {{"Image Files", "png,jpg,jpeg,bmp"}};
                 opts.parentWindow = mWindow.nativeParentWindow();
 
-                if (auto selected = saveFileDialog(opts)) {
-                    mScreenshotModal.setFilePath(*selected);
+                const auto res = saveFileDialog(opts);
+                if (res) {
+                    mScreenshotModal.setFilePath(res.path);
+                    mWindow.update();
+                }
+                else if (res.status == FileDialogStatus::UNAVAILABLE) {
+                    mFileDialogFallback.open(
+                        opts, [this](const std::string& selected) {
+                            mScreenshotModal.setFilePath(selected);
+                            mWindow.update();
+                        });
                     mWindow.update();
                 }
             });

@@ -90,14 +90,17 @@ const nfdu8char_t* resolveExistingDirectory(const std::string& path)
     return nullptr;
 }
 
-std::optional<std::string> takeResult(nfdresult_t res, nfdu8char_t* outPath)
+FileDialogResult takeResult(nfdresult_t res, nfdu8char_t* outPath)
 {
     if (res == NFD_OKAY && outPath != nullptr) {
         std::string result(outPath);
         NFD_FreePathU8(outPath);
-        return result;
+        return {FileDialogStatus::OK, std::move(result)};
     }
-    return std::nullopt;
+    if (res == NFD_CANCEL) {
+        return {FileDialogStatus::CANCELLED, {}};
+    }
+    return {FileDialogStatus::UNAVAILABLE, {}};
 }
 
 } // namespace
@@ -107,11 +110,11 @@ bool hasNativeFileDialog()
     return true;
 }
 
-std::optional<std::string> openFileDialog(const FileDialogOptions& options)
+FileDialogResult openFileDialog(const FileDialogOptions& options)
 {
     NfdSession session;
     if (!session.isValid())
-        return std::nullopt;
+        return {FileDialogStatus::UNAVAILABLE, {}};
 
     const auto filters = buildNfdFilters(options.filters);
 
@@ -127,11 +130,11 @@ std::optional<std::string> openFileDialog(const FileDialogOptions& options)
     return takeResult(res, outPath);
 }
 
-std::optional<std::string> saveFileDialog(const FileDialogOptions& options)
+FileDialogResult saveFileDialog(const FileDialogOptions& options)
 {
     NfdSession session;
     if (!session.isValid())
-        return std::nullopt;
+        return {FileDialogStatus::UNAVAILABLE, {}};
 
     const auto filters = buildNfdFilters(options.filters);
 
@@ -156,14 +159,14 @@ bool hasNativeFileDialog()
     return false;
 }
 
-std::optional<std::string> openFileDialog(const FileDialogOptions&)
+FileDialogResult openFileDialog(const FileDialogOptions&)
 {
-    return std::nullopt;
+    return {FileDialogStatus::UNAVAILABLE, {}};
 }
 
-std::optional<std::string> saveFileDialog(const FileDialogOptions&)
+FileDialogResult saveFileDialog(const FileDialogOptions&)
 {
-    return std::nullopt;
+    return {FileDialogStatus::UNAVAILABLE, {}};
 }
 
 #endif // VCLIB_WITH_NFDE

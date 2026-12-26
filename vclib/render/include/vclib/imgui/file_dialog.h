@@ -10,7 +10,6 @@
 
 #include <vclib/render/window_managers.h>
 
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,6 +60,29 @@ struct FileDialogOptions
 };
 
 /**
+ * @brief Outcome status of a native OS file dialog call.
+ */
+enum class FileDialogStatus {
+    /// The user selected a file path.
+    OK,
+    /// The user dismissed/cancelled the dialog.
+    CANCELLED,
+    /// Native dialogs are disabled at compile time or failed at runtime.
+    UNAVAILABLE,
+};
+
+/**
+ * @brief Result returned by `openFileDialog()` and `saveFileDialog()`.
+ */
+struct FileDialogResult
+{
+    FileDialogStatus status = FileDialogStatus::UNAVAILABLE;
+    std::string      path;
+
+    explicit operator bool() const { return status == FileDialogStatus::OK; }
+};
+
+/**
  * @brief Returns true if native OS file dialogs (NFDe) were compiled in.
  */
 bool hasNativeFileDialog();
@@ -73,10 +95,9 @@ bool hasNativeFileDialog();
  * `DockWindowT::deferAction()` / `ImGuiDockDrawer::deferAction()`.
  *
  * @param[in] options: Dialog title, initial folder, filters, and parent handle.
- * @return Selected file path, or `std::nullopt` if cancelled or unavailable.
+ * @return Result containing `OK` + path, `CANCELLED`, or `UNAVAILABLE`.
  */
-std::optional<std::string> openFileDialog(
-    const FileDialogOptions& options = {});
+FileDialogResult openFileDialog(const FileDialogOptions& options = {});
 
 /**
  * @brief Opens a blocking native OS single-file save dialog.
@@ -87,11 +108,9 @@ std::optional<std::string> openFileDialog(
  *
  * @param[in] options: Dialog title, initial folder, default name, filters, and
  * parent handle.
- * @return Selected destination path, or `std::nullopt` if cancelled or
- * unavailable.
+ * @return Result containing `OK` + path, `CANCELLED`, or `UNAVAILABLE`.
  */
-std::optional<std::string> saveFileDialog(
-    const FileDialogOptions& options = {});
+FileDialogResult saveFileDialog(const FileDialogOptions& options = {});
 
 } // namespace vcl::imgui
 
