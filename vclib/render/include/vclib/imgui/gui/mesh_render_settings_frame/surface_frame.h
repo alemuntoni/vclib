@@ -9,14 +9,9 @@
 #define VCL_IMGUI_GUI_MESH_RENDER_SETTINGS_FRAME_SURFACE_FRAME_H
 
 #include "generic_mesh_render_settings_frame.h"
+#include "render_option_widgets.h"
 
-#include "../../imgui_helpers.h"
-
-#include <imgui/imgui.h>
-
-#include <algorithm>
 #include <array>
-#include <iterator>
 
 namespace vcl::imgui {
 
@@ -40,21 +35,8 @@ public:
         vcl::MeshRenderSettings& settings,
         const char*              visibilityLabel = "Visible") override
     {
-        return drawSettings(settings, visibilityLabel);
-    }
-
-    /**
-     * @brief Draws the Surface render settings controls for @p settings.
-     *
-     * @param[in,out] settings: Settings instance to inspect and mutate.
-     * @param[in] visibilityLabel: Label for the visibility checkbox.
-     * @return `true` if any setting in @p settings was modified.
-     */
-    static bool drawSettings(
-        vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible")
-    {
         using enum vcl::MeshRenderInfo::Surface;
+        constexpr auto P = vcl::MeshRenderInfo::Primitive::SURFACE;
 
         const vcl::MeshRenderSettings before = settings;
 
@@ -65,44 +47,16 @@ public:
             [&] { return settings.isSurface(VISIBLE); },
             [&](bool vis) { settings.setSurface(VISIBLE, vis); });
 
-        ImGui::RowLabel("Shading:");
-        ImGui::BeginDisabled(!settings.canSurface(SHADING_SMOOTH));
-        ImGui::RadioButton(
-            "Smooth",
-            [&] { return settings.isSurface(SHADING_SMOOTH); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setSurface(SHADING_SMOOTH);
-            });
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!settings.canSurface(SHADING_NORMAL_MAP));
-        ImGui::RadioButton(
-            "Normal Map",
-            [&] { return settings.isSurface(SHADING_NORMAL_MAP); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setSurface(SHADING_NORMAL_MAP);
-            });
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!settings.canSurface(SHADING_FLAT));
-        ImGui::RadioButton(
-            "Flat",
-            [&] { return settings.isSurface(SHADING_FLAT); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setSurface(SHADING_FLAT);
-            });
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::RadioButton(
-            "None",
-            [&] { return settings.isSurface(SHADING_NONE); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setSurface(SHADING_NONE);
-            });
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Surface>,
+            4>
+            SHADING_OPTIONS {{
+                {"Smooth", SHADING_SMOOTH},
+                {"Normal Map", SHADING_NORMAL_MAP},
+                {"Flat", SHADING_FLAT},
+                {"None", SHADING_NONE},
+            }};
+        detail::drawRadioOptionRow<P>(settings, "Shading:", SHADING_OPTIONS);
 
         ImGui::BeginDisabled(!settings.canSurface(SPECULAR));
         ImGui::Checkbox(
@@ -111,128 +65,42 @@ public:
             [&](bool vis) { settings.setSurface(SPECULAR, vis); });
         ImGui::EndDisabled();
 
-        constexpr uint CS_COUNT =
-            toUnderlying(COLOR_USER) - toUnderlying(COLOR_VERTEX) + 1;
-
-        ImGui::RowLabel("Color:");
-        constexpr const char* surfColorNames[CS_COUNT] = {
-            "Vertex", "Face", "Mesh", "PerVertexTex", "PerWedgeTex", "User"};
-
-        const std::array<bool, CS_COUNT> colorSelected = {
-            settings.isSurface(COLOR_VERTEX),
-            settings.isSurface(COLOR_FACE),
-            settings.isSurface(COLOR_MESH),
-            settings.isSurface(COLOR_VERTEX_TEX),
-            settings.isSurface(COLOR_WEDGE_TEX),
-            settings.isSurface(COLOR_USER)};
-
-        const auto it =
-            std::find(colorSelected.begin(), colorSelected.end(), true);
-        const int idx = (it != colorSelected.end()) ?
-                            static_cast<int>(
-                                std::distance(colorSelected.begin(), it)) :
-                            -1;
-        const char* preview =
-            (idx >= 0 && idx < int(CS_COUNT)) ? surfColorNames[idx] : "";
-
-        ImGui::SetNextItemWidth(-scaled(40.0f));
-        if (ImGui::BeginCombo("##ComboSurfColor", preview)) {
-            for (int n = 0; n < int(CS_COUNT); ++n) {
-                const bool selected = (n == idx);
-                switch (n) {
-                case 0:
-                    ImGui::BeginDisabled(!settings.canSurface(COLOR_VERTEX));
-                    if (ImGui::Selectable(surfColorNames[n], selected))
-                        settings.setSurface(COLOR_VERTEX);
-                    ImGui::EndDisabled();
-                    break;
-                case 1:
-                    ImGui::BeginDisabled(!settings.canSurface(COLOR_FACE));
-                    if (ImGui::Selectable(surfColorNames[n], selected))
-                        settings.setSurface(COLOR_FACE);
-                    ImGui::EndDisabled();
-                    break;
-                case 2:
-                    ImGui::BeginDisabled(!settings.canSurface(COLOR_MESH));
-                    if (ImGui::Selectable(surfColorNames[n], selected))
-                        settings.setSurface(COLOR_MESH);
-                    ImGui::EndDisabled();
-                    break;
-                case 3:
-                    ImGui::BeginDisabled(
-                        !settings.canSurface(COLOR_VERTEX_TEX));
-                    if (ImGui::Selectable(surfColorNames[n], selected))
-                        settings.setSurface(COLOR_VERTEX_TEX);
-                    ImGui::EndDisabled();
-                    break;
-                case 4:
-                    ImGui::BeginDisabled(!settings.canSurface(COLOR_WEDGE_TEX));
-                    if (ImGui::Selectable(surfColorNames[n], selected))
-                        settings.setSurface(COLOR_WEDGE_TEX);
-                    ImGui::EndDisabled();
-                    break;
-                case 5:
-                    if (ImGui::Selectable(surfColorNames[n], selected))
-                        settings.setSurface(COLOR_USER);
-                    break;
-                default: break;
-                }
-                if (selected)
-                    ImGui::SetItemDefaultFocus();
-            }
-            ImGui::EndCombo();
-        }
-
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!settings.isSurface(COLOR_USER));
-        ImGui::ColorEdit4(
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Surface>,
+            6>
+            COLOR_OPTIONS {{
+                {"Vertex", COLOR_VERTEX},
+                {"Face", COLOR_FACE},
+                {"Mesh", COLOR_MESH},
+                {"PerVertexTex", COLOR_VERTEX_TEX},
+                {"PerWedgeTex", COLOR_WEDGE_TEX},
+                {"User", COLOR_USER},
+            }};
+        detail::drawColorModeRow<P>(
+            settings,
+            "##ComboSurfColor",
+            COLOR_OPTIONS,
+            COLOR_USER,
             "##SurfUserColor",
             [&] { return settings.surfaceUserColor(); },
-            [&](vcl::Color c) { settings.setSurfaceUserColor(c); },
-            ImGuiColorEditFlags_NoInputs);
-        ImGui::EndDisabled();
+            [&](vcl::Color c) { settings.setSurfaceUserColor(c); });
 
-        ImGui::Checkbox(
-            "Selection",
-            [&] { return settings.isSurface(SELECTION); },
-            [&](bool vis) { settings.setSurface(SELECTION, vis); });
-
-        ImGui::SameLine();
-        ImGui::Text("Selection Color:");
-        ImGui::SameLine();
-        ImGui::ColorEdit4(
+        detail::drawSelectionRow<P>(
+            settings,
+            SELECTION,
             "##SurfaceSelectionColor",
             [&] { return settings.surfaceSelectionColor(); },
-            [&](vcl::Color c) {
-                c.alpha() = 128;
-                settings.setSurfaceSelectionColor(c);
-            },
-            ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoAlpha);
+            [&](vcl::Color c) { settings.setSurfaceSelectionColor(c); });
 
-        ImGui::RowLabel("Backface:");
-        ImGui::RadioButton(
-            "Single",
-            [&] { return settings.isSurface(BACKFACE_SINGLE); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setSurface(BACKFACE_SINGLE);
-            });
-        ImGui::SameLine();
-        ImGui::RadioButton(
-            "Double",
-            [&] { return settings.isSurface(BACKFACE_DOUBLE); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setSurface(BACKFACE_DOUBLE);
-            });
-        ImGui::SameLine();
-        ImGui::RadioButton(
-            "Cull",
-            [&] { return settings.isSurface(BACKFACE_CULL); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setSurface(BACKFACE_CULL);
-            });
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Surface>,
+            3>
+            BACKFACE_OPTIONS {{
+                {"Single", BACKFACE_SINGLE},
+                {"Double", BACKFACE_DOUBLE},
+                {"Cull", BACKFACE_CULL},
+            }};
+        detail::drawRadioOptionRow<P>(settings, "Backface:", BACKFACE_OPTIONS);
 
         ImGui::EndDisabled();
 

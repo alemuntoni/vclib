@@ -9,14 +9,9 @@
 #define VCL_IMGUI_GUI_MESH_RENDER_SETTINGS_FRAME_POINTS_FRAME_H
 
 #include "generic_mesh_render_settings_frame.h"
+#include "render_option_widgets.h"
 
-#include "../../imgui_helpers.h"
-
-#include <imgui/imgui.h>
-
-#include <algorithm>
 #include <array>
-#include <iterator>
 
 namespace vcl::imgui {
 
@@ -39,21 +34,8 @@ public:
         vcl::MeshRenderSettings& settings,
         const char*              visibilityLabel = "Visible") override
     {
-        return drawSettings(settings, visibilityLabel);
-    }
-
-    /**
-     * @brief Draws the Points render settings controls for @p settings.
-     *
-     * @param[in,out] settings: Settings instance to inspect and mutate.
-     * @param[in] visibilityLabel: Label for the visibility checkbox.
-     * @return `true` if any setting in @p settings was modified.
-     */
-    static bool drawSettings(
-        vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible")
-    {
         using enum vcl::MeshRenderInfo::Points;
+        constexpr auto P = vcl::MeshRenderInfo::Primitive::POINTS;
 
         const vcl::MeshRenderSettings before = settings;
 
@@ -64,120 +46,52 @@ public:
             [&] { return settings.isPoints(VISIBLE); },
             [&](bool vis) { settings.setPoints(VISIBLE, vis); });
 
-        ImGui::RowLabel("Shape:");
-        ImGui::RadioButton(
-            "Circle",
-            [&] { return settings.isPoints(SHAPE_CIRCLE); },
-            [&](bool v) {
-                if (v)
-                    settings.setPoints(SHAPE_CIRCLE);
-            });
-        ImGui::SameLine();
-        ImGui::RadioButton(
-            "Pixel",
-            [&] { return settings.isPoints(SHAPE_PIXEL); },
-            [&](bool v) {
-                if (v)
-                    settings.setPoints(SHAPE_PIXEL);
-            });
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Points>,
+            2>
+            SHAPE_OPTIONS {{
+                {"Circle", SHAPE_CIRCLE},
+                {"Pixel", SHAPE_PIXEL},
+            }};
+        detail::drawRadioOptionRow<P>(settings, "Shape:", SHAPE_OPTIONS);
 
-        ImGui::RowLabel("Shading:");
-        ImGui::BeginDisabled(!settings.canPoints(SHADING_VERT));
-        ImGui::RadioButton(
-            "Vertex",
-            [&] { return settings.isPoints(SHADING_VERT); },
-            [&](bool v) {
-                if (v)
-                    settings.setPoints(SHADING_VERT);
-            });
-        ImGui::SameLine();
-        ImGui::EndDisabled();
-        ImGui::RadioButton(
-            "None",
-            [&] { return settings.isPoints(SHADING_NONE); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setPoints(SHADING_NONE);
-            });
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Points>,
+            2>
+            SHADING_OPTIONS {{
+                {"Vertex", SHADING_VERT},
+                {"None", SHADING_NONE},
+            }};
+        detail::drawRadioOptionRow<P>(settings, "Shading:", SHADING_OPTIONS);
 
-        ImGui::RowLabel("Color:");
-        constexpr const char*     pointColorNames[] = {"Vertex", "Mesh", "User"};
-        const std::array<bool, 3> colorSelected     = {
-            settings.isPoints(COLOR_VERTEX),
-            settings.isPoints(COLOR_MESH),
-            settings.isPoints(COLOR_USER)};
-
-        const auto it =
-            std::find(colorSelected.begin(), colorSelected.end(), true);
-        const int idx = (it != colorSelected.end()) ?
-                            static_cast<int>(
-                                std::distance(colorSelected.begin(), it)) :
-                            -1;
-        const char* preview = (idx >= 0 && idx < 3) ? pointColorNames[idx] : "";
-
-        ImGui::SetNextItemWidth(-scaled(40.0f));
-        if (ImGui::BeginCombo("##ComboPointColor", preview)) {
-            for (int n = 0; n < IM_ARRAYSIZE(pointColorNames); ++n) {
-                const bool selected = (n == idx);
-                switch (n) {
-                case 0:
-                    ImGui::BeginDisabled(!settings.canPoints(COLOR_VERTEX));
-                    if (ImGui::Selectable(pointColorNames[n], selected))
-                        settings.setPoints(COLOR_VERTEX);
-                    ImGui::EndDisabled();
-                    break;
-                case 1:
-                    ImGui::BeginDisabled(!settings.canPoints(COLOR_MESH));
-                    if (ImGui::Selectable(pointColorNames[n], selected))
-                        settings.setPoints(COLOR_MESH);
-                    ImGui::EndDisabled();
-                    break;
-                case 2:
-                    if (ImGui::Selectable(pointColorNames[n], selected))
-                        settings.setPoints(COLOR_USER);
-                    break;
-                default: break;
-                }
-                if (selected)
-                    ImGui::SetItemDefaultFocus();
-            }
-            ImGui::EndCombo();
-        }
-
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!settings.isPoints(COLOR_USER));
-        ImGui::ColorEdit4(
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Points>,
+            3>
+            COLOR_OPTIONS {{
+                {"Vertex", COLOR_VERTEX},
+                {"Mesh", COLOR_MESH},
+                {"User", COLOR_USER},
+            }};
+        detail::drawColorModeRow<P>(
+            settings,
+            "##ComboPointColor",
+            COLOR_OPTIONS,
+            COLOR_USER,
             "##PointColor",
             [&] { return settings.pointUserColor(); },
-            [&](vcl::Color c) { settings.setPointsUserColor(c); },
-            ImGuiColorEditFlags_NoInputs);
-        ImGui::EndDisabled();
+            [&](vcl::Color c) { settings.setPointsUserColor(c); });
 
-        ImGui::RowLabel("Size:");
-        ImGui::SetNextItemWidth(-scaled(10.0f));
-        ImGui::SliderFloat(
+        detail::drawSizeSliderRow(
             "##PointSize",
             [&] { return settings.pointWidth(); },
-            [&](float v) { settings.setPointsWidth(v); },
-            1.0f,
-            32.0f);
+            [&](float v) { settings.setPointsWidth(v); });
 
-        ImGui::Checkbox(
-            "Selection",
-            [&] { return settings.isPoints(SELECTION); },
-            [&](bool vis) { settings.setPoints(SELECTION, vis); });
-
-        ImGui::SameLine();
-        ImGui::Text("Selection Color:");
-        ImGui::SameLine();
-        ImGui::ColorEdit4(
+        detail::drawSelectionRow<P>(
+            settings,
+            SELECTION,
             "##PointSelectionColor",
             [&] { return settings.pointSelectionColor(); },
-            [&](vcl::Color c) {
-                c.alpha() = 128;
-                settings.setPointSelectionColor(c);
-            },
-            ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoAlpha);
+            [&](vcl::Color c) { settings.setPointSelectionColor(c); });
 
         ImGui::EndDisabled();
 

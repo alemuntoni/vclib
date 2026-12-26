@@ -9,14 +9,9 @@
 #define VCL_IMGUI_GUI_MESH_RENDER_SETTINGS_FRAME_EDGES_FRAME_H
 
 #include "generic_mesh_render_settings_frame.h"
+#include "render_option_widgets.h"
 
-#include "../../imgui_helpers.h"
-
-#include <imgui/imgui.h>
-
-#include <algorithm>
 #include <array>
-#include <iterator>
 
 namespace vcl::imgui {
 
@@ -39,21 +34,8 @@ public:
         vcl::MeshRenderSettings& settings,
         const char*              visibilityLabel = "Visible") override
     {
-        return drawSettings(settings, visibilityLabel);
-    }
-
-    /**
-     * @brief Draws the Edges render settings controls for @p settings.
-     *
-     * @param[in,out] settings: Settings instance to inspect and mutate.
-     * @param[in] visibilityLabel: Label for the visibility checkbox.
-     * @return `true` if any setting in @p settings was modified.
-     */
-    static bool drawSettings(
-        vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible")
-    {
         using enum vcl::MeshRenderInfo::Edges;
+        constexpr auto P = vcl::MeshRenderInfo::Primitive::EDGES;
 
         const vcl::MeshRenderSettings before = settings;
 
@@ -64,106 +46,38 @@ public:
             [&] { return settings.isEdges(VISIBLE); },
             [&](bool v) { settings.setEdges(VISIBLE, v); });
 
-        ImGui::RowLabel("Shading:");
-        ImGui::BeginDisabled(!settings.canEdges(SHADING_SMOOTH));
-        ImGui::RadioButton(
-            "Smooth",
-            [&] { return settings.isEdges(SHADING_SMOOTH); },
-            [&](bool v) {
-                if (v)
-                    settings.setEdges(SHADING_SMOOTH);
-            });
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!settings.canEdges(SHADING_FLAT));
-        ImGui::RadioButton(
-            "Flat",
-            [&] { return settings.isEdges(SHADING_FLAT); },
-            [&](bool v) {
-                if (v)
-                    settings.setEdges(SHADING_FLAT);
-            });
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!settings.canEdges(SHADING_NONE));
-        ImGui::RadioButton(
-            "None",
-            [&] { return settings.isEdges(SHADING_NONE); },
-            [&](bool vis) {
-                if (vis)
-                    settings.setEdges(SHADING_NONE);
-            });
-        ImGui::EndDisabled();
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Edges>,
+            3>
+            SHADING_OPTIONS {{
+                {"Smooth", SHADING_SMOOTH},
+                {"Flat", SHADING_FLAT},
+                {"None", SHADING_NONE},
+            }};
+        detail::drawRadioOptionRow<P>(settings, "Shading:", SHADING_OPTIONS);
 
-        ImGui::RowLabel("Color:");
-        constexpr const char* edgeColorNames[] = {
-            "Vertex", "Edge", "Mesh", "User"};
-        const std::array<bool, 4> colorSelected = {
-            settings.isEdges(COLOR_VERTEX),
-            settings.isEdges(COLOR_EDGE),
-            settings.isEdges(COLOR_MESH),
-            settings.isEdges(COLOR_USER)};
-
-        const auto it =
-            std::find(colorSelected.begin(), colorSelected.end(), true);
-        const int idx = (it != colorSelected.end()) ?
-                            static_cast<int>(
-                                std::distance(colorSelected.begin(), it)) :
-                            -1;
-        const char* preview = (idx >= 0 && idx < 4) ? edgeColorNames[idx] : "";
-
-        ImGui::SetNextItemWidth(-scaled(40.0f));
-        if (ImGui::BeginCombo("##ComboEdgeColor", preview)) {
-            for (int n = 0; n < IM_ARRAYSIZE(edgeColorNames); ++n) {
-                const bool selected = (n == idx);
-                switch (n) {
-                case 0:
-                    ImGui::BeginDisabled(!settings.canEdges(COLOR_VERTEX));
-                    if (ImGui::Selectable(edgeColorNames[n], selected))
-                        settings.setEdges(COLOR_VERTEX);
-                    ImGui::EndDisabled();
-                    break;
-                case 1:
-                    ImGui::BeginDisabled(!settings.canEdges(COLOR_EDGE));
-                    if (ImGui::Selectable(edgeColorNames[n], selected))
-                        settings.setEdges(COLOR_EDGE);
-                    ImGui::EndDisabled();
-                    break;
-                case 2:
-                    ImGui::BeginDisabled(!settings.canEdges(COLOR_MESH));
-                    if (ImGui::Selectable(edgeColorNames[n], selected))
-                        settings.setEdges(COLOR_MESH);
-                    ImGui::EndDisabled();
-                    break;
-                case 3:
-                    if (ImGui::Selectable(edgeColorNames[n], selected))
-                        settings.setEdges(COLOR_USER);
-                    break;
-                default: break;
-                }
-                if (selected)
-                    ImGui::SetItemDefaultFocus();
-            }
-            ImGui::EndCombo();
-        }
-
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!settings.isEdges(COLOR_USER));
-        ImGui::ColorEdit4(
+        static constexpr std::array<
+            detail::RenderOptionItem<vcl::MeshRenderInfo::Edges>,
+            4>
+            COLOR_OPTIONS {{
+                {"Vertex", COLOR_VERTEX},
+                {"Edge", COLOR_EDGE},
+                {"Mesh", COLOR_MESH},
+                {"User", COLOR_USER},
+            }};
+        detail::drawColorModeRow<P>(
+            settings,
+            "##ComboEdgeColor",
+            COLOR_OPTIONS,
+            COLOR_USER,
             "##EdgeUserColor",
             [&] { return settings.edgesUserColor(); },
-            [&](vcl::Color c) { settings.setEdgesUserColor(c); },
-            ImGuiColorEditFlags_NoInputs);
-        ImGui::EndDisabled();
+            [&](vcl::Color c) { settings.setEdgesUserColor(c); });
 
-        ImGui::RowLabel("Size:");
-        ImGui::SetNextItemWidth(-scaled(10.0f));
-        ImGui::SliderFloat(
+        detail::drawSizeSliderRow(
             "##EdgeSize",
-            [&] { return settings.edgesWidth(); },
-            [&](float v) { settings.setEdgesWidth(v); },
-            1.0f,
-            32.0f);
+            [&] { return static_cast<float>(settings.edgesWidth()); },
+            [&](float v) { settings.setEdgesWidth(static_cast<int>(v)); });
 
         ImGui::EndDisabled();
 
