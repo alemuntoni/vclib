@@ -312,18 +312,21 @@ public:
 
     /**
      * @brief Adds a drawable object to the end of the scene.
-     * @param obj The drawable object to add.
-     * @param applyDefaultRenderSettings Kept for `MeshViewerConcept`
-     * compatibility.
+     * @param[in] obj: The drawable object to add.
+     * @param[in] applyDefaultRenderSettings: If true, applies the viewer's
+     * default mesh render settings to the added object.
      * @return The ID assigned to the new object.
      */
     template<vcl::DrawableObjectConcept ObjType>
     uint pushDrawableObject(
-        ObjType&&             obj,
-        [[maybe_unused]] bool applyDefaultRenderSettings = true)
+        ObjType&& obj,
+        bool      applyDefaultRenderSettings = true)
     {
-        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const uint id = mViewer.pushDrawableObject(std::forward<ObjType>(obj));
+        if (applyDefaultRenderSettings) {
+            vcl::applyDefaultMeshRenderSettings(
+                mDrawableObjectVector->at(id), mDefaultMeshRenderSettings);
+        }
         mMeshRenderSettingsPanel.selectDefaultTab();
         mWindow.requestLayoutSettle(2);
         updateGUI();
@@ -332,17 +335,20 @@ public:
 
     /**
      * @brief Adds a shared_ptr to a drawable object to the end of the scene.
-     * @param obj The drawable object to add.
-     * @param applyDefaultRenderSettings Kept for `MeshViewerConcept`
-     * compatibility.
+     * @param[in] obj: The drawable object to add.
+     * @param[in] applyDefaultRenderSettings: If true, applies the viewer's
+     * default mesh render settings to the added object.
      * @return The ID assigned to the new object.
      */
     uint pushDrawableObject(
         std::shared_ptr<vcl::DrawableObject> obj,
-        [[maybe_unused]] bool                applyDefaultRenderSettings = true)
+        bool                                 applyDefaultRenderSettings = true)
     {
-        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const uint id = mViewer.pushDrawableObject(std::move(obj));
+        if (applyDefaultRenderSettings) {
+            vcl::applyDefaultMeshRenderSettings(
+                mDrawableObjectVector->at(id), mDefaultMeshRenderSettings);
+        }
         mMeshRenderSettingsPanel.selectDefaultTab();
         mWindow.requestLayoutSettle(2);
         updateGUI();
@@ -352,26 +358,29 @@ public:
     /**
      * @brief Adds a collection/range of drawable objects to the end of the
      * scene.
-     * @param objs The range of objects to add.
-     * @param applyDefaultRenderSettings Kept for `MeshViewerConcept`
-     * compatibility.
+     * @param[in] objs: The range of objects to add.
+     * @param[in] applyDefaultRenderSettings: If true, applies the viewer's
+     * default mesh render settings to each added object.
      * @return The starting ID assigned to the new objects.
      */
     template<typename R>
     requires std::ranges::input_range<R>
     uint pushDrawableObjects(
-        R&&                   objs,
-        [[maybe_unused]] bool applyDefaultRenderSettings = true)
+        R&&  objs,
+        bool applyDefaultRenderSettings = true)
     {
-        for (auto&& obj : objs) {
-            vcl::applyDefaultMeshRenderSettings(
-                obj, mDefaultMeshRenderSettings);
+        const uint startId =
+            mViewer.pushDrawableObjects(std::forward<R>(objs));
+        if (applyDefaultRenderSettings) {
+            for (uint i = startId; i < mDrawableObjectVector->size(); ++i) {
+                vcl::applyDefaultMeshRenderSettings(
+                    mDrawableObjectVector->at(i), mDefaultMeshRenderSettings);
+            }
         }
-        const uint id = mViewer.pushDrawableObjects(std::forward<R>(objs));
         mMeshRenderSettingsPanel.selectDefaultTab();
         mWindow.requestLayoutSettle(2);
         updateGUI();
-        return id;
+        return startId;
     }
 
     /**
@@ -383,13 +392,6 @@ public:
     {
         const bool ok = mViewer.removeDrawableObject(id);
         if (ok) {
-            if (!mDrawableObjectVector->empty() &&
-                mDrawableObjectVector->selectedObjectId() >=
-                    mDrawableObjectVector->size()) {
-                mDrawableObjectVector->setSelectedObjectId(
-                    mDrawableObjectVector->size() - 1);
-                mViewer.refreshEditors();
-            }
             mMeshRenderSettingsPanel.selectDefaultTab();
             mWindow.requestLayoutSettle(2);
             updateGUI();
@@ -399,22 +401,25 @@ public:
 
     /**
      * @brief Inserts a drawable object at a specific position in the scene.
-     * @param pos The position to insert the object at.
-     * @param obj The object to insert.
-     * @param applyDefaultRenderSettings Kept for `MeshViewerConcept`
-     * compatibility.
+     * @param[in] pos: The position to insert the object at.
+     * @param[in] obj: The object to insert.
+     * @param[in] applyDefaultRenderSettings: If true, applies the viewer's
+     * default mesh render settings to the inserted object.
      * @return True if the insertion was successful, false otherwise.
      */
     template<vcl::DrawableObjectConcept ObjType>
     bool insertDrawableObject(
-        uint                  pos,
-        ObjType&&             obj,
-        [[maybe_unused]] bool applyDefaultRenderSettings = true)
+        uint      pos,
+        ObjType&& obj,
+        bool      applyDefaultRenderSettings = true)
     {
-        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const bool ok =
             mViewer.insertDrawableObject(pos, std::forward<ObjType>(obj));
         if (ok) {
+            if (applyDefaultRenderSettings) {
+                vcl::applyDefaultMeshRenderSettings(
+                    mDrawableObjectVector->at(pos), mDefaultMeshRenderSettings);
+            }
             mMeshRenderSettingsPanel.selectDefaultTab();
             mWindow.requestLayoutSettle(2);
             updateGUI();
@@ -425,20 +430,23 @@ public:
     /**
      * @brief Inserts a shared_ptr to a drawable object at a specific position
      * in the scene.
-     * @param pos The position to insert the object at.
-     * @param obj The object to insert.
-     * @param applyDefaultRenderSettings Kept for `MeshViewerConcept`
-     * compatibility.
+     * @param[in] pos: The position to insert the object at.
+     * @param[in] obj: The object to insert.
+     * @param[in] applyDefaultRenderSettings: If true, applies the viewer's
+     * default mesh render settings to the inserted object.
      * @return True if the insertion was successful, false otherwise.
      */
     bool insertDrawableObject(
         uint                                 pos,
         std::shared_ptr<vcl::DrawableObject> obj,
-        [[maybe_unused]] bool                applyDefaultRenderSettings = true)
+        bool                                 applyDefaultRenderSettings = true)
     {
-        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const bool ok = mViewer.insertDrawableObject(pos, std::move(obj));
         if (ok) {
+            if (applyDefaultRenderSettings) {
+                vcl::applyDefaultMeshRenderSettings(
+                    mDrawableObjectVector->at(pos), mDefaultMeshRenderSettings);
+            }
             mMeshRenderSettingsPanel.selectDefaultTab();
             mWindow.requestLayoutSettle(2);
             updateGUI();

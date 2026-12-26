@@ -336,10 +336,6 @@ public:
                     const uint idx = static_cast<uint>(
                         std::distance(mDrawList->begin(), it));
                     mDrawList->erase(idx);
-                    if (!mDrawList->empty() &&
-                        mDrawList->selectedObjectId() >= mDrawList->size()) {
-                        mDrawList->setSelectedObjectId(mDrawList->size() - 1);
-                    }
                 }
             }
         }
