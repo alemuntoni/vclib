@@ -271,6 +271,7 @@ public:
         mMeshListPanel.setDrawableObjectVector(mDrawableObjectVector);
         mMeshRenderSettingsPanel.setDrawableObjectVector(mDrawableObjectVector);
         mViewer.refreshEditors();
+        mWindow.requestLayoutSettle(2);
         updateGUI();
     }
 
@@ -283,6 +284,8 @@ public:
     uint pushDrawableObject(ObjType&& obj)
     {
         const uint id = mViewer.pushDrawableObject(std::forward<ObjType>(obj));
+        mMeshRenderSettingsPanel.selectDefaultTab();
+        mWindow.requestLayoutSettle(2);
         updateGUI();
         return id;
     }
@@ -295,6 +298,8 @@ public:
     uint pushDrawableObject(std::shared_ptr<vcl::DrawableObject> obj)
     {
         const uint id = mViewer.pushDrawableObject(std::move(obj));
+        mMeshRenderSettingsPanel.selectDefaultTab();
+        mWindow.requestLayoutSettle(2);
         updateGUI();
         return id;
     }
@@ -310,6 +315,8 @@ public:
     uint pushDrawableObjects(R&& objs)
     {
         const uint id = mViewer.pushDrawableObjects(std::forward<R>(objs));
+        mMeshRenderSettingsPanel.selectDefaultTab();
+        mWindow.requestLayoutSettle(2);
         updateGUI();
         return id;
     }
@@ -322,8 +329,11 @@ public:
     bool removeDrawableObject(uint id)
     {
         const bool ok = mViewer.removeDrawableObject(id);
-        if (ok)
+        if (ok) {
+            mMeshRenderSettingsPanel.selectDefaultTab();
+            mWindow.requestLayoutSettle(2);
             updateGUI();
+        }
         return ok;
     }
 
@@ -338,8 +348,11 @@ public:
     {
         const bool ok =
             mViewer.insertDrawableObject(pos, std::forward<ObjType>(obj));
-        if (ok)
+        if (ok) {
+            mMeshRenderSettingsPanel.selectDefaultTab();
+            mWindow.requestLayoutSettle(2);
             updateGUI();
+        }
         return ok;
     }
 
@@ -355,8 +368,11 @@ public:
         std::shared_ptr<vcl::DrawableObject> obj)
     {
         const bool ok = mViewer.insertDrawableObject(pos, std::move(obj));
-        if (ok)
+        if (ok) {
+            mMeshRenderSettingsPanel.selectDefaultTab();
+            mWindow.requestLayoutSettle(2);
             updateGUI();
+        }
         return ok;
     }
 
@@ -366,6 +382,8 @@ public:
     void clearDrawableObjects()
     {
         mViewer.clearDrawableObjects();
+        mMeshRenderSettingsPanel.selectDefaultTab();
+        mWindow.requestLayoutSettle(2);
         updateGUI();
     }
 
@@ -543,6 +561,7 @@ private:
         });
         mMeshListPanel.setOnSelectionChangedCallback([this](uint) {
             mViewer.refreshEditors();
+            mWindow.requestLayoutSettle(2);
             mWindow.update();
         });
         mMeshRenderSettingsPanel.setOnSettingsUpdatedCallback(
