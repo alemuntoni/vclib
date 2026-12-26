@@ -420,8 +420,30 @@ public:
         return editor;
     }
 
-    /// Requests a repaint of the host window and its ImGui panels.
-    void updateGUI() { mWindow.update(); }
+    /// Synchronizes selection callbacks and requests a repaint of the host
+    /// window and its ImGui panels.
+    void updateGUI()
+    {
+        for (auto& obj : *mDrawableObjectVector) {
+            auto mesh = std::dynamic_pointer_cast<AbstractDrawableMesh>(obj);
+            if (mesh) {
+                mesh->setOnSelectionUpdatedCallback(
+                    [this]() { mWindow.update(); });
+            }
+        }
+        mWindow.update();
+    }
+
+    /**
+     * @brief Sets the icon callback used by the mesh list panel's icon column
+     * to display per-object `IconBadge`s and tooltips.
+     */
+    void setDrawVectorIconFunction(
+        const DrawableObjectVectorPanel::IconFunction& f)
+    {
+        mMeshListPanel.setIconFunction(f);
+        updateGUI();
+    }
 
     /// Notifies all attached editors to synchronize with the current scene.
     void refreshEditors() { mViewer.refreshEditors(); }
@@ -517,6 +539,24 @@ protected:
      * subclasses.
      */
     ViewerWidget& mutableViewer() { return mViewer; }
+
+    /**
+     * @brief Returns a mutable reference to the drawable object list panel for
+     * subclasses (mirroring `qt::MeshViewer::drawableObjectVectorTree()`).
+     */
+    DrawableObjectVectorPanel& drawableObjectVectorPanel()
+    {
+        return mMeshListPanel;
+    }
+
+    /**
+     * @brief Returns a const reference to the drawable object list panel for
+     * subclasses.
+     */
+    const DrawableObjectVectorPanel& drawableObjectVectorPanel() const
+    {
+        return mMeshListPanel;
+    }
 
 private:
     void setupIniPersistence()

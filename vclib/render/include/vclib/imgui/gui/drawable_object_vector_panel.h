@@ -8,7 +8,7 @@
 #ifndef VCL_IMGUI_GUI_DRAWABLE_OBJECT_VECTOR_PANEL_H
 #define VCL_IMGUI_GUI_DRAWABLE_OBJECT_VECTOR_PANEL_H
 
-#include "../imgui_helpers.h"
+#include "drawable_object_item.h"
 
 #include <vclib/render/drawable/drawable_object_vector.h>
 
@@ -20,15 +20,22 @@
 namespace vcl::imgui {
 
 /**
- * @brief Dockable ImGui panel displaying a DrawableObjectVector with per-object
- * visibility toggles, selection, and hover tooltips.
+ * @brief Dockable ImGui panel displaying a `DrawableObjectVector` as a
+ * 3-column tree (`Name`, `Value`, optional `Icon`) with per-object visibility
+ * toggles (including Ctrl+Click visibility isolation), selection, expandable
+ * mesh info / transform matrix / materials, and customizable icon badges.
  *
- * This is the ImGui counterpart of vcl::qt::DrawableObjectVectorTree.
+ * This is the ImGui counterpart of `vcl::qt::DrawableObjectVectorTree`.
  */
 class DrawableObjectVectorPanel
 {
+public:
+    using IconFunction = DrawableObjectItem::IconFunction;
+
+private:
     std::shared_ptr<vcl::DrawableObjectVector> mDrawList;
 
+    IconFunction              mIconFunction;
     std::function<void()>     mOnVisibilityChanged;
     std::function<void(uint)> mOnSelectionChanged;
 
@@ -62,8 +69,14 @@ public:
     }
 
     /**
+     * @brief Sets the callback that supplies an `IconBadge` (and optional
+     * tooltip) for column 2 of each drawable object row.
+     */
+    void setIconFunction(IconFunction f) { mIconFunction = std::move(f); }
+
+    /**
      * @brief Sets a callback invoked whenever an object's visibility checkbox
-     * is toggled.
+     * is toggled (including Ctrl+Click isolation).
      */
     void setOnVisibilityChangedCallback(std::function<void()> callback)
     {
@@ -81,7 +94,7 @@ public:
     }
 
     /**
-     * @brief Draws the object list inside the current ImGui window.
+     * @brief Draws the object tree inside the current ImGui window.
      */
     void draw()
     {
@@ -94,49 +107,56 @@ public:
 
         static constexpr ImGuiTableFlags TABLE_FLAGS =
             ImGuiTableFlags_BordersH | ImGuiTableFlags_RowBg |
-            ImGuiTableFlags_ScrollY;
+            ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
 
-        if (ImGui::BeginTable("##DrawableObjectTable", 2, TABLE_FLAGS)) {
+        if (ImGui::BeginTable("##DrawableObjectTable", 3, TABLE_FLAGS)) {
             ImGui::TableSetupColumn(
-                "Visible", ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+                "##Name", ImGuiTableColumnFlags_WidthStretch, 0.52f);
+            ImGui::TableSetupColumn(
+                "##Value", ImGuiTableColumnFlags_WidthStretch, 0.48f);
+
+            ImGuiTableColumnFlags iconColFlags =
+                ImGuiTableColumnFlags_WidthFixed |
+                ImGuiTableColumnFlags_NoResize;
+            if (!mIconFunction)
+                iconColFlags |= ImGuiTableColumnFlags_Disabled;
+            ImGui::TableSetupColumn("##Icon", iconColFlags, scaled(26.0f));
+
+            bool visibilityChanged = false;
+            uint newSelectedId     = UINT_NULL;
 
             for (uint i = 0; i < mDrawList->size(); ++i) {
-                auto& drawable = *(mDrawList->at(i));
-                ImGui::TableNextRow();
-                ImGui::PushID(static_cast<int>(i));
+                const auto& obj = mDrawList->at(i);
+                const auto  res = DrawableObjectItem::draw(
+                    obj, selectedId == i, mIconFunction);
 
-                ImGui::TableSetColumnIndex(0);
-                if (ImGui::Checkbox(
-                        "##Visible",
-                        [&] { return drawable.isVisible(); },
-                        [&](bool vis) { drawable.setVisibility(vis); })) {
-                    if (mOnVisibilityChanged)
-                        mOnVisibilityChanged();
+                if (res.isolateVisibility) {
+                    for (uint j = 0; j < mDrawList->size(); ++j) {
+                        if (auto& other = mDrawList->at(j)) {
+                            other->setVisibility(j == i);
+                        }
+                    }
+                    visibilityChanged = true;
+                }
+                else if (res.visibilityToggled) {
+                    visibilityChanged = true;
                 }
 
-                ImGui::TableSetColumnIndex(1);
-                const bool isSelected = (selectedId == i);
-                if (ImGui::Selectable(
-                        drawable.name().c_str(),
-                        isSelected,
-                        ImGuiSelectableFlags_SpanAllColumns)) {
-                    mDrawList->setSelectedObjectId(i);
-                    if (mOnSelectionChanged)
-                        mOnSelectionChanged(i);
+                if (res.selected) {
+                    newSelectedId = i;
                 }
-
-                if (!drawable.info().empty() &&
-                    ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) {
-                    ImGui::BeginTooltip();
-                    ImGui::TextUnformatted(drawable.info().c_str());
-                    ImGui::EndTooltip();
-                }
-
-                ImGui::PopID();
             }
 
             ImGui::EndTable();
+
+            if (newSelectedId != UINT_NULL) {
+                mDrawList->setSelectedObjectId(newSelectedId);
+                if (mOnSelectionChanged)
+                    mOnSelectionChanged(newSelectedId);
+            }
+            if (visibilityChanged && mOnVisibilityChanged) {
+                mOnVisibilityChanged();
+            }
         }
     }
 };
