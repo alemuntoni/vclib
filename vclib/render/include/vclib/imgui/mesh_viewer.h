@@ -38,6 +38,7 @@
 #include <vclib/render/undo_redo.h>
 
 #include <vclib/base/system.h>
+#include <vclib/io/camera.h>
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -526,6 +527,65 @@ public:
         updateGUI();
     }
 
+    /**
+     * @brief Opens a file dialog to load a camera view from a `.gltf` / `.glb`
+     * file and applies it to the viewer.
+     */
+    void loadCameraView()
+    {
+        FileDialogOptions opts;
+        opts.title = "Load Camera View";
+        opts.defaultPath =
+            vcl::dialogDirectory("LoadCamera", mSettingsFilePath);
+        opts.filters      = {{"glTF Files", "gltf,glb"}};
+        opts.parentWindow = mWindow.nativeParentWindow();
+
+        if (hasNativeFileDialog()) {
+            mWindow.deferAction([this, opts = std::move(opts)]() {
+                if (auto selected = openFileDialog(opts)) {
+                    applyLoadedCameraFile(*selected);
+                }
+            });
+        }
+        else {
+            mFileDialogFallback.open(
+                opts, [this](const std::string& selected) {
+                    applyLoadedCameraFile(selected);
+                });
+            updateGUI();
+        }
+    }
+
+    /**
+     * @brief Opens a file dialog to save the current camera view to a
+     * `.gltf` / `.glb` file.
+     */
+    void saveCameraView()
+    {
+        FileDialogOptions opts;
+        opts.title = "Save Camera View";
+        opts.defaultPath =
+            vcl::dialogDirectory("SaveCamera", mSettingsFilePath);
+        opts.defaultName  = "camera.gltf";
+        opts.filters      = {{"glTF Files", "gltf,glb"}};
+        opts.parentWindow = mWindow.nativeParentWindow();
+
+        if (hasNativeFileDialog()) {
+            mWindow.deferAction([this, opts = std::move(opts)]() {
+                if (auto selected = saveFileDialog(opts)) {
+                    applySavedCameraFile(*selected);
+                }
+            });
+        }
+        else {
+            mFileDialogFallback.open(
+                opts, [this](const std::string& selected) {
+                    applySavedCameraFile(selected);
+                });
+            updateGUI();
+        }
+    }
+
     /// Shows the host OS window.
     void show() { mWindow.show(); }
 
@@ -808,6 +868,50 @@ private:
         mWindow.update();
     }
 
+    void applyLoadedCameraFile(const std::string& filename)
+    {
+        if (filename.empty())
+            return;
+
+        const std::filesystem::path p(filename);
+        if (p.has_parent_path()) {
+            vcl::setDialogDirectory(
+                "LoadCamera", p.parent_path().string(), mSettingsFilePath);
+        }
+
+        try {
+            const vcl::Camera<float> c = vcl::loadCamera<>(filename);
+            mViewer.setCamera(c);
+            mWindow.update();
+        }
+        catch (const std::exception& e) {
+            mLoggerPanel.log(
+                LoggerPanel::ERROR_LOG,
+                "Error loading camera: " + std::string(e.what()));
+        }
+    }
+
+    void applySavedCameraFile(const std::string& filename)
+    {
+        if (filename.empty())
+            return;
+
+        const std::filesystem::path p(filename);
+        if (p.has_parent_path()) {
+            vcl::setDialogDirectory(
+                "SaveCamera", p.parent_path().string(), mSettingsFilePath);
+        }
+
+        try {
+            vcl::saveCamera(mViewer.camera(), filename);
+        }
+        catch (const std::exception& e) {
+            mLoggerPanel.log(
+                LoggerPanel::ERROR_LOG,
+                "Error saving camera: " + std::string(e.what()));
+        }
+    }
+
     void setupOverlays()
     {
         mScreenshotModal.setOnBrowseCallback([this]() {
@@ -905,6 +1009,17 @@ private:
                         viewerSettings.renderMode = RenderMode::PBR;
                         mViewer.setViewerSettings(viewerSettings);
                         mWindow.update();
+                    }
+                    ImGui::EndMenu();
+                }
+
+                if (ImGui::BeginMenu("Camera View")) {
+                    if (ImGui::MenuItem(
+                            ICON_CI_FOLDER " Load Camera View...")) {
+                        loadCameraView();
+                    }
+                    if (ImGui::MenuItem(ICON_CI_SAVE " Save Camera View...")) {
+                        saveCameraView();
                     }
                     ImGui::EndMenu();
                 }
