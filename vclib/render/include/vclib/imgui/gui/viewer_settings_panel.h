@@ -211,13 +211,14 @@ public:
      */
     static void resetDefaults(vcl::ViewerSettings& settings)
     {
-        settings.renderMode               = vcl::RenderMode::CLASSIC;
-        settings.imageBasedLighting       = false;
-        settings.renderBackgroundPanorama = false;
-        settings.exposure                 = 1.0f;
-        settings.toneMapping = vcl::ViewerSettings::ToneMapping::ACES_HILL;
-        settings.backgroundColor = vcl::Color::DarkGray;
-        settings.panoramaPath    = "";
+        const vcl::ViewerSettings def;
+        settings.renderMode               = def.renderMode;
+        settings.imageBasedLighting       = def.imageBasedLighting;
+        settings.renderBackgroundPanorama = def.renderBackgroundPanorama;
+        settings.exposure                 = def.exposure;
+        settings.toneMapping              = def.toneMapping;
+        settings.backgroundColor          = def.backgroundColor;
+        settings.panoramaPath             = def.panoramaPath;
     }
 };
 

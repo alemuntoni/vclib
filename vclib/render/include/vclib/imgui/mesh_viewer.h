@@ -593,31 +593,14 @@ public:
         opts.title = "Load Camera View";
         opts.defaultPath =
             vcl::dialogDirectory("LoadCamera", mSettingsFilePath);
-        opts.filters      = {{"glTF Files", "gltf,glb"}};
-        opts.parentWindow = mWindow.nativeParentWindow();
+        opts.filters = {{"glTF Files", "gltf,glb"}};
 
-        if (hasNativeFileDialog()) {
-            mWindow.deferAction([this, opts = std::move(opts)]() {
-                const auto res = openFileDialog(opts);
-                if (res) {
-                    applyLoadedCameraFile(res.path);
-                }
-                else if (res.status == FileDialogStatus::UNAVAILABLE) {
-                    mFileDialogFallback.open(
-                        opts, [this](const std::string& selected) {
-                            applyLoadedCameraFile(selected);
-                        });
-                    updateGUI();
-                }
+        requestFile(
+            FileDialogMode::OPEN,
+            std::move(opts),
+            [this](const std::string& selected) {
+                applyLoadedCameraFile(selected);
             });
-        }
-        else {
-            mFileDialogFallback.open(
-                opts, [this](const std::string& selected) {
-                    applyLoadedCameraFile(selected);
-                });
-            updateGUI();
-        }
     }
 
     /**
@@ -630,32 +613,15 @@ public:
         opts.title = "Save Camera View";
         opts.defaultPath =
             vcl::dialogDirectory("SaveCamera", mSettingsFilePath);
-        opts.defaultName  = "camera.gltf";
-        opts.filters      = {{"glTF Files", "gltf,glb"}};
-        opts.parentWindow = mWindow.nativeParentWindow();
+        opts.defaultName = "camera.gltf";
+        opts.filters     = {{"glTF Files", "gltf,glb"}};
 
-        if (hasNativeFileDialog()) {
-            mWindow.deferAction([this, opts = std::move(opts)]() {
-                const auto res = saveFileDialog(opts);
-                if (res) {
-                    applySavedCameraFile(res.path);
-                }
-                else if (res.status == FileDialogStatus::UNAVAILABLE) {
-                    mFileDialogFallback.open(
-                        opts, [this](const std::string& selected) {
-                            applySavedCameraFile(selected);
-                        });
-                    updateGUI();
-                }
+        requestFile(
+            FileDialogMode::SAVE,
+            std::move(opts),
+            [this](const std::string& selected) {
+                applySavedCameraFile(selected);
             });
-        }
-        else {
-            mFileDialogFallback.open(
-                opts, [this](const std::string& selected) {
-                    applySavedCameraFile(selected);
-                });
-            updateGUI();
-        }
     }
 
     /// Shows the host OS window.
@@ -930,6 +896,40 @@ private:
         mWindow.addDockPanel(std::move(viewerSettingsPanel));
     }
 
+    enum class FileDialogMode { OPEN, SAVE };
+
+    void requestFile(
+        FileDialogMode                          mode,
+        FileDialogOptions                       opts,
+        std::function<void(const std::string&)> onPicked)
+    {
+        opts.parentWindow = mWindow.nativeParentWindow();
+
+        if (hasNativeFileDialog()) {
+            mWindow.deferAction(
+                [this,
+                 mode,
+                 opts     = std::move(opts),
+                 onPicked = std::move(onPicked)]() mutable {
+                    const auto res = (mode == FileDialogMode::OPEN) ?
+                                         openFileDialog(opts) :
+                                         saveFileDialog(opts);
+                    if (res) {
+                        if (onPicked)
+                            onPicked(res.path);
+                    }
+                    else if (res.status == FileDialogStatus::UNAVAILABLE) {
+                        mFileDialogFallback.open(opts, std::move(onPicked));
+                        mWindow.update();
+                    }
+                });
+        }
+        else {
+            mFileDialogFallback.open(opts, std::move(onPicked));
+            mWindow.update();
+        }
+    }
+
     void openPanoramaDialog()
     {
         browsePanoramaFile([this](const std::string& selected) {
@@ -943,44 +943,25 @@ private:
         opts.title = "Load Panorama";
         opts.defaultPath =
             vcl::dialogDirectory("LoadPanorama", mSettingsFilePath);
-        opts.filters      = {{"HDR Images", "hdr,exr,ktx,dds"}};
-        opts.parentWindow = mWindow.nativeParentWindow();
+        opts.filters = {{"HDR Images", "hdr,exr,ktx,dds"}};
 
-        auto handlePicked = [this, cb = std::move(onSelected)](
-                                const std::string& selected) {
-            if (selected.empty())
-                return;
-            const std::filesystem::path p(selected);
-            if (p.has_parent_path()) {
-                vcl::setDialogDirectory(
-                    "LoadPanorama",
-                    p.parent_path().string(),
-                    mSettingsFilePath);
-            }
-            if (cb)
-                cb(selected);
-            mWindow.update();
-        };
-
-        if (hasNativeFileDialog()) {
-            mWindow.deferAction(
-                [this,
-                 opts         = std::move(opts),
-                 handlePicked = std::move(handlePicked)]() mutable {
-                    const auto res = openFileDialog(opts);
-                    if (res) {
-                        handlePicked(res.path);
-                    }
-                    else if (res.status == FileDialogStatus::UNAVAILABLE) {
-                        mFileDialogFallback.open(opts, std::move(handlePicked));
-                        updateGUI();
-                    }
-                });
-        }
-        else {
-            mFileDialogFallback.open(opts, std::move(handlePicked));
-            updateGUI();
-        }
+        requestFile(
+            FileDialogMode::OPEN,
+            std::move(opts),
+            [this, cb = std::move(onSelected)](const std::string& selected) {
+                if (selected.empty())
+                    return;
+                const std::filesystem::path p(selected);
+                if (p.has_parent_path()) {
+                    vcl::setDialogDirectory(
+                        "LoadPanorama",
+                        p.parent_path().string(),
+                        mSettingsFilePath);
+                }
+                if (cb)
+                    cb(selected);
+                mWindow.update();
+            });
     }
 
     void applyPanoramaFile(const std::string& filename)
@@ -1048,37 +1029,28 @@ private:
     {
         mScreenshotModal.setOnBrowseCallback([this]() {
             const std::string currentPath = mScreenshotModal.filePath();
-            mWindow.deferAction([this, currentPath]() {
-                FileDialogOptions opts;
-                opts.title = "Save Screenshot";
+            FileDialogOptions opts;
+            opts.title = "Save Screenshot";
 
-                const std::filesystem::path p(currentPath);
-                if (!currentPath.empty() && p.has_parent_path()) {
-                    opts.defaultPath = p.parent_path().string();
-                    opts.defaultName = p.filename().string();
-                }
-                else {
-                    opts.defaultPath = vcl::dialogDirectory(
-                        "SaveScreenshot", mSettingsFilePath);
-                    opts.defaultName = "screenshot.png";
-                }
-                opts.filters      = {{"Image Files", "png,jpg,jpeg,bmp"}};
-                opts.parentWindow = mWindow.nativeParentWindow();
+            const std::filesystem::path p(currentPath);
+            if (!currentPath.empty() && p.has_parent_path()) {
+                opts.defaultPath = p.parent_path().string();
+                opts.defaultName = p.filename().string();
+            }
+            else {
+                opts.defaultPath =
+                    vcl::dialogDirectory("SaveScreenshot", mSettingsFilePath);
+                opts.defaultName = "screenshot.png";
+            }
+            opts.filters = {{"Image Files", "png,jpg,jpeg,bmp"}};
 
-                const auto res = saveFileDialog(opts);
-                if (res) {
-                    mScreenshotModal.setFilePath(res.path);
+            requestFile(
+                FileDialogMode::SAVE,
+                std::move(opts),
+                [this](const std::string& selected) {
+                    mScreenshotModal.setFilePath(selected);
                     mWindow.update();
-                }
-                else if (res.status == FileDialogStatus::UNAVAILABLE) {
-                    mFileDialogFallback.open(
-                        opts, [this](const std::string& selected) {
-                            mScreenshotModal.setFilePath(selected);
-                            mWindow.update();
-                        });
-                    mWindow.update();
-                }
-            });
+                });
         });
 
         mScreenshotModal.setOnSaveCallback(
