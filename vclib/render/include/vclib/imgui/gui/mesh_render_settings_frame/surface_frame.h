@@ -31,9 +31,21 @@ public:
         return settings.canSurface(vcl::MeshRenderInfo::Surface::VISIBLE);
     }
 
+    bool isVisible(const vcl::MeshRenderSettings& settings) const override
+    {
+        return settings.isSurface(vcl::MeshRenderInfo::Surface::VISIBLE);
+    }
+
+    void setVisible(vcl::MeshRenderSettings& settings, bool visible)
+        const override
+    {
+        settings.setSurface(vcl::MeshRenderInfo::Surface::VISIBLE, visible);
+    }
+
     bool draw(
         vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible") override
+        const char*              visibilityLabel        = "Visible",
+        bool                     showVisibilityCheckbox = true) override
     {
         using enum vcl::MeshRenderInfo::Surface;
         constexpr auto P = vcl::MeshRenderInfo::Primitive::SURFACE;
@@ -42,10 +54,12 @@ public:
 
         ImGui::BeginDisabled(!settings.canSurface(VISIBLE));
 
-        ImGui::Checkbox(
-            visibilityLabel,
-            [&] { return settings.isSurface(VISIBLE); },
-            [&](bool vis) { settings.setSurface(VISIBLE, vis); });
+        if (showVisibilityCheckbox) {
+            ImGui::Checkbox(
+                visibilityLabel,
+                [&] { return settings.isSurface(VISIBLE); },
+                [&](bool vis) { settings.setSurface(VISIBLE, vis); });
+        }
 
         static constexpr std::array<
             detail::RenderOptionItem<vcl::MeshRenderInfo::Surface>,

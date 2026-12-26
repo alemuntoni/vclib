@@ -31,9 +31,21 @@ public:
         return settings.canWireframe(vcl::MeshRenderInfo::Wireframe::VISIBLE);
     }
 
+    bool isVisible(const vcl::MeshRenderSettings& settings) const override
+    {
+        return settings.isWireframe(vcl::MeshRenderInfo::Wireframe::VISIBLE);
+    }
+
+    void setVisible(vcl::MeshRenderSettings& settings, bool visible)
+        const override
+    {
+        settings.setWireframe(vcl::MeshRenderInfo::Wireframe::VISIBLE, visible);
+    }
+
     bool draw(
         vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible") override
+        const char*              visibilityLabel        = "Visible",
+        bool                     showVisibilityCheckbox = true) override
     {
         using enum vcl::MeshRenderInfo::Wireframe;
         constexpr auto P = vcl::MeshRenderInfo::Primitive::WIREFRAME;
@@ -42,10 +54,12 @@ public:
 
         ImGui::BeginDisabled(!settings.canWireframe(VISIBLE));
 
-        ImGui::Checkbox(
-            visibilityLabel,
-            [&] { return settings.isWireframe(VISIBLE); },
-            [&](bool v) { settings.setWireframe(VISIBLE, v); });
+        if (showVisibilityCheckbox) {
+            ImGui::Checkbox(
+                visibilityLabel,
+                [&] { return settings.isWireframe(VISIBLE); },
+                [&](bool v) { settings.setWireframe(VISIBLE, v); });
+        }
 
         static constexpr std::array<
             detail::RenderOptionItem<vcl::MeshRenderInfo::Wireframe>,

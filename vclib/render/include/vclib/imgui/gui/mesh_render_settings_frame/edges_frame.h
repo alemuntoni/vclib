@@ -30,9 +30,21 @@ public:
         return settings.canEdges(vcl::MeshRenderInfo::Edges::VISIBLE);
     }
 
+    bool isVisible(const vcl::MeshRenderSettings& settings) const override
+    {
+        return settings.isEdges(vcl::MeshRenderInfo::Edges::VISIBLE);
+    }
+
+    void setVisible(vcl::MeshRenderSettings& settings, bool visible)
+        const override
+    {
+        settings.setEdges(vcl::MeshRenderInfo::Edges::VISIBLE, visible);
+    }
+
     bool draw(
         vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible") override
+        const char*              visibilityLabel        = "Visible",
+        bool                     showVisibilityCheckbox = true) override
     {
         using enum vcl::MeshRenderInfo::Edges;
         constexpr auto P = vcl::MeshRenderInfo::Primitive::EDGES;
@@ -41,10 +53,12 @@ public:
 
         ImGui::BeginDisabled(!settings.canEdges(VISIBLE));
 
-        ImGui::Checkbox(
-            visibilityLabel,
-            [&] { return settings.isEdges(VISIBLE); },
-            [&](bool v) { settings.setEdges(VISIBLE, v); });
+        if (showVisibilityCheckbox) {
+            ImGui::Checkbox(
+                visibilityLabel,
+                [&] { return settings.isEdges(VISIBLE); },
+                [&](bool v) { settings.setEdges(VISIBLE, v); });
+        }
 
         static constexpr std::array<
             detail::RenderOptionItem<vcl::MeshRenderInfo::Edges>,

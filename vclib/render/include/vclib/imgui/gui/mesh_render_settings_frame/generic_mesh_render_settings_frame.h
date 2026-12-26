@@ -37,16 +37,34 @@ public:
     virtual bool isCapable(const vcl::MeshRenderSettings& settings) const = 0;
 
     /**
+     * @brief Returns `true` if the render layer managed by this frame is
+     * currently enabled/visible in @p settings.
+     */
+    virtual bool isVisible(const vcl::MeshRenderSettings& settings) const = 0;
+
+    /**
+     * @brief Enables or disables visibility of the render layer managed by
+     * this frame in @p settings.
+     */
+    virtual void setVisible(
+        vcl::MeshRenderSettings& settings,
+        bool                     visible) const = 0;
+
+    /**
      * @brief Draws the ImGui controls for this render layer.
      *
      * @param[in,out] settings: Settings instance to inspect and mutate.
      * @param[in] visibilityLabel: Label for the top-level visibility checkbox
      *     (defaults to `"Visible"`).
+     * @param[in] showVisibilityCheckbox: Whether to draw the top-level
+     *     visibility checkbox inside the frame (set to `false` when the owning
+     *     tab strip already provides a visibility checkbox in the tab header).
      * @return `true` if any setting in @p settings was modified.
      */
     virtual bool draw(
         vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible") = 0;
+        const char*              visibilityLabel        = "Visible",
+        bool                     showVisibilityCheckbox = true) = 0;
 };
 
 } // namespace vcl::imgui

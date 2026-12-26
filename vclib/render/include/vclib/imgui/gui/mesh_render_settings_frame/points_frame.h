@@ -30,9 +30,21 @@ public:
         return settings.canPoints(vcl::MeshRenderInfo::Points::VISIBLE);
     }
 
+    bool isVisible(const vcl::MeshRenderSettings& settings) const override
+    {
+        return settings.isPoints(vcl::MeshRenderInfo::Points::VISIBLE);
+    }
+
+    void setVisible(vcl::MeshRenderSettings& settings, bool visible)
+        const override
+    {
+        settings.setPoints(vcl::MeshRenderInfo::Points::VISIBLE, visible);
+    }
+
     bool draw(
         vcl::MeshRenderSettings& settings,
-        const char*              visibilityLabel = "Visible") override
+        const char*              visibilityLabel        = "Visible",
+        bool                     showVisibilityCheckbox = true) override
     {
         using enum vcl::MeshRenderInfo::Points;
         constexpr auto P = vcl::MeshRenderInfo::Primitive::POINTS;
@@ -41,10 +53,12 @@ public:
 
         ImGui::BeginDisabled(!settings.canPoints(VISIBLE));
 
-        ImGui::Checkbox(
-            visibilityLabel,
-            [&] { return settings.isPoints(VISIBLE); },
-            [&](bool vis) { settings.setPoints(VISIBLE, vis); });
+        if (showVisibilityCheckbox) {
+            ImGui::Checkbox(
+                visibilityLabel,
+                [&] { return settings.isPoints(VISIBLE); },
+                [&](bool vis) { settings.setPoints(VISIBLE, vis); });
+        }
 
         static constexpr std::array<
             detail::RenderOptionItem<vcl::MeshRenderInfo::Points>,
