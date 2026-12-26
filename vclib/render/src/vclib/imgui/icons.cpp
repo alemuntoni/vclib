@@ -47,6 +47,8 @@ namespace {
 
 constexpr std::size_t ICON_COUNT = static_cast<std::size_t>(Icon::COUNT);
 
+constexpr uint32_t CUSTOM_KEY_BIT = 0x80000000u;
+
 struct EmbeddedIconData
 {
     const uint8_t* data;
@@ -73,12 +75,14 @@ struct DecodedIcon
     bool                           attempted = false;
 };
 
-// Shared decoded RGBA8 cache across all ImGui contexts (each PNG is decoded
-// at most once per process).
-std::mutex                            gDecodedMutex;
-std::array<DecodedIcon, ICON_COUNT>   gDecodedIcons;
+// Shared decoded RGBA8 cache across all ImGui contexts (each built-in PNG is
+// decoded at most once per process; custom icons are stored by ID).
+std::mutex                                    gDecodedMutex;
+std::array<DecodedIcon, ICON_COUNT>           gDecodedIcons;
+std::unordered_map<CustomIconId, DecodedIcon> gCustomIcons;
+CustomIconId                                  gNextCustomIconId = 1;
 
-const DecodedIcon& getDecodedIcon(Icon icon)
+DecodedIcon getDecodedBuiltInIcon(Icon icon)
 {
     const std::size_t idx = static_cast<std::size_t>(icon);
     std::lock_guard   lock(gDecodedMutex);
@@ -91,6 +95,15 @@ const DecodedIcon& getDecodedIcon(Icon icon)
             vcl::loadImageData(src.data, src.size, entry.width, entry.height);
     }
     return entry;
+}
+
+DecodedIcon getDecodedCustomIcon(CustomIconId id)
+{
+    std::lock_guard lock(gDecodedMutex);
+    if (auto it = gCustomIcons.find(id); it != gCustomIcons.end()) {
+        return it->second;
+    }
+    return {};
 }
 
 // High-quality area-average downscale operating in premultiplied alpha space
@@ -125,9 +138,8 @@ void downscaleRgbaPremultiplied(
             double sumW = 0.0;
 
             for (int sy = iy0; sy < iy1; ++sy) {
-                const double wy =
-                    std::min(sy1, static_cast<double>(sy + 1)) -
-                    std::max(sy0, static_cast<double>(sy));
+                const double wy = std::min(sy1, static_cast<double>(sy + 1)) -
+                                  std::max(sy0, static_cast<double>(sy));
                 if (wy <= 0.0)
                     continue;
 
@@ -142,8 +154,9 @@ void downscaleRgbaPremultiplied(
                         continue;
 
                     const double         w = wx * wy;
-                    const unsigned char* p = row + static_cast<std::size_t>(sx) * 4;
-                    const double         a = static_cast<double>(p[3]) / 255.0;
+                    const unsigned char* p =
+                        row + static_cast<std::size_t>(sx) * 4;
+                    const double a = static_cast<double>(p[3]) / 255.0;
 
                     sumR += static_cast<double>(p[0]) * a * w;
                     sumG += static_cast<double>(p[1]) * a * w;
@@ -179,9 +192,9 @@ void downscaleRgbaPremultiplied(
 
 struct ContextIconCache
 {
-    ImFontAtlas* atlas     = nullptr;
-    float        dpiScale  = 0.0f;
-    // Key: (uint64_t(icon) << 32) | uint64_t(atlasPx)
+    ImFontAtlas* atlas    = nullptr;
+    float        dpiScale = 0.0f;
+    // Key: (uint64_t(iconKey) << 32) | uint64_t(atlasPx)
     std::unordered_map<uint64_t, ImFontAtlasRectId> rects;
 };
 
@@ -194,9 +207,19 @@ void onContextShutdown(ImGuiContext* ctx, ImGuiContextHook* /*hook*/)
     gContextCaches.erase(ctx);
 }
 
-uint64_t makeRectKey(Icon icon, uint pixelSize)
+uint32_t builtinIconKey(Icon icon)
 {
-    return (static_cast<uint64_t>(icon) << 32) |
+    return static_cast<uint32_t>(icon);
+}
+
+uint32_t customIconKey(CustomIconId id)
+{
+    return CUSTOM_KEY_BIT | static_cast<uint32_t>(id);
+}
+
+uint64_t makeRectKey(uint32_t iconKey, uint pixelSize)
+{
+    return (static_cast<uint64_t>(iconKey) << 32) |
            static_cast<uint64_t>(pixelSize);
 }
 
@@ -212,12 +235,16 @@ void clearContextRects(ContextIconCache& cache)
     cache.rects.clear();
 }
 
-} // namespace
-
-bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
+bool packIconIntoAtlas(
+    uint32_t           iconKey,
+    const DecodedIcon& decoded,
+    float              size,
+    IconAtlasEntry&    outEntry)
 {
-    if (static_cast<std::size_t>(icon) >= ICON_COUNT || size <= 0.0f)
+    if (size <= 0.0f || !decoded.rgba || decoded.width <= 0 ||
+        decoded.height <= 0) {
         return false;
+    }
 
     ImGuiContext* ctx = ImGui::GetCurrentContext();
     if (!ctx)
@@ -228,9 +255,8 @@ bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
     if (!atlas)
         return false;
 
-    const DecodedIcon& decoded = getDecodedIcon(icon);
-    if (!decoded.rgba || decoded.width <= 0 || decoded.height <= 0)
-        return false;
+    const float aspectRatio =
+        static_cast<float>(decoded.width) / static_cast<float>(decoded.height);
 
     // Match the physical framebuffer pixel density so icons stay crisp on both
     // 1x displays (no undersampling aliasing) and 2x/3x HiDPI displays.
@@ -271,7 +297,7 @@ bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
         cache.dpiScale = densityKey;
     }
 
-    const uint64_t    key = makeRectKey(icon, atlasPx);
+    const uint64_t    key    = makeRectKey(iconKey, atlasPx);
     ImFontAtlasRectId rectId = ImFontAtlasRectId_Invalid;
     if (auto rectIt = cache.rects.find(key); rectIt != cache.rects.end()) {
         rectId = rectIt->second;
@@ -280,14 +306,14 @@ bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
     ImFontAtlasRect rect;
     if (rectId != ImFontAtlasRectId_Invalid &&
         atlas->GetCustomRect(rectId, &rect)) {
-        outEntry.texRef = atlas->TexRef;
-        outEntry.uv0    = rect.uv0;
-        outEntry.uv1    = rect.uv1;
+        outEntry.texRef      = atlas->TexRef;
+        outEntry.uv0         = rect.uv0;
+        outEntry.uv1         = rect.uv1;
+        outEntry.aspectRatio = aspectRatio;
         return true;
     }
 
-    // Compute aspect-preserving target dimensions (all built-in icons are
-    // square, but handle non-square images gracefully too).
+    // Compute aspect-preserving target dimensions.
     int dstW = static_cast<int>(atlasPx);
     int dstH = static_cast<int>(atlasPx);
     if (decoded.width != decoded.height) {
@@ -315,7 +341,7 @@ bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
         return false;
     }
 
-    const unsigned char* pixelSrc = decoded.rgba.get();
+    const unsigned char*       pixelSrc = decoded.rgba.get();
     std::vector<unsigned char> resized;
     if (dstW != decoded.width || dstH != decoded.height) {
         resized.resize(static_cast<std::size_t>(dstW) * dstH * 4);
@@ -331,9 +357,8 @@ bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
 
     const std::size_t rowBytes = static_cast<std::size_t>(dstW) * 4;
     for (int y = 0; y < dstH; ++y) {
-        unsigned char* dstRow =
-            static_cast<unsigned char*>(atlas->TexData->GetPixelsAt(
-                rect.x, rect.y + y));
+        unsigned char* dstRow = static_cast<unsigned char*>(
+            atlas->TexData->GetPixelsAt(rect.x, rect.y + y));
         std::memcpy(
             dstRow, pixelSrc + static_cast<std::size_t>(y) * rowBytes, rowBytes);
     }
@@ -344,10 +369,115 @@ bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
     if (!atlas->GetCustomRect(rectId, &rect))
         return false;
 
-    outEntry.texRef = atlas->TexRef;
-    outEntry.uv0    = rect.uv0;
-    outEntry.uv1    = rect.uv1;
+    outEntry.texRef      = atlas->TexRef;
+    outEntry.uv0         = rect.uv0;
+    outEntry.uv1         = rect.uv1;
+    outEntry.aspectRatio = aspectRatio;
     return true;
+}
+
+} // namespace
+
+CustomIconId registerIcon(const vcl::Image& image)
+{
+    if (image.isNull() || image.width() <= 0 || image.height() <= 0)
+        return INVALID_CUSTOM_ICON;
+
+    const int         w        = image.width();
+    const int         h        = image.height();
+    const std::size_t numBytes = static_cast<std::size_t>(w) * h * 4;
+
+    auto rgba = std::shared_ptr<unsigned char>(
+        new unsigned char[numBytes], std::default_delete<unsigned char[]>());
+
+    unsigned char* dst = rgba.get();
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const vcl::Color c =
+                image.pixel(static_cast<uint>(y), static_cast<uint>(x));
+            dst[0] = c.red();
+            dst[1] = c.green();
+            dst[2] = c.blue();
+            dst[3] = c.alpha();
+            dst += 4;
+        }
+    }
+
+    std::lock_guard lock(gDecodedMutex);
+    // Reserve upper bit for custom-key namespace tagging.
+    if ((gNextCustomIconId & CUSTOM_KEY_BIT) != 0)
+        return INVALID_CUSTOM_ICON;
+
+    const CustomIconId id = gNextCustomIconId++;
+    gCustomIcons[id]      = DecodedIcon {w, h, std::move(rgba), true};
+    return id;
+}
+
+CustomIconId registerIcon(const void* encodedData, std::size_t size)
+{
+    if (!encodedData || size == 0)
+        return INVALID_CUSTOM_ICON;
+
+    int                            w = 0;
+    int                            h = 0;
+    std::shared_ptr<unsigned char> rgba =
+        vcl::loadImageData(encodedData, size, w, h);
+    if (!rgba || w <= 0 || h <= 0)
+        return INVALID_CUSTOM_ICON;
+
+    std::lock_guard lock(gDecodedMutex);
+    if ((gNextCustomIconId & CUSTOM_KEY_BIT) != 0)
+        return INVALID_CUSTOM_ICON;
+
+    const CustomIconId id = gNextCustomIconId++;
+    gCustomIcons[id]      = DecodedIcon {w, h, std::move(rgba), true};
+    return id;
+}
+
+void unregisterIcon(CustomIconId id)
+{
+    if (id == INVALID_CUSTOM_ICON)
+        return;
+
+    {
+        std::lock_guard lock(gDecodedMutex);
+        if (gCustomIcons.erase(id) == 0)
+            return;
+    }
+
+    const uint32_t  targetKey = customIconKey(id);
+    std::lock_guard lock(gCacheMutex);
+    for (auto& [ctx, cache] : gContextCaches) {
+        for (auto it = cache.rects.begin(); it != cache.rects.end();) {
+            if (static_cast<uint32_t>(it->first >> 32) == targetKey) {
+                if (cache.atlas && it->second != ImFontAtlasRectId_Invalid) {
+                    cache.atlas->RemoveCustomRect(it->second);
+                }
+                it = cache.rects.erase(it);
+            }
+            else {
+                ++it;
+            }
+        }
+    }
+}
+
+bool getIcon(Icon icon, float size, IconAtlasEntry& outEntry)
+{
+    if (static_cast<std::size_t>(icon) >= ICON_COUNT || size <= 0.0f)
+        return false;
+
+    const DecodedIcon decoded = getDecodedBuiltInIcon(icon);
+    return packIconIntoAtlas(builtinIconKey(icon), decoded, size, outEntry);
+}
+
+bool getIcon(CustomIconId id, float size, IconAtlasEntry& outEntry)
+{
+    if (id == INVALID_CUSTOM_ICON || size <= 0.0f)
+        return false;
+
+    const DecodedIcon decoded = getDecodedCustomIcon(id);
+    return packIconIntoAtlas(customIconKey(id), decoded, size, outEntry);
 }
 
 } // namespace vcl::imgui

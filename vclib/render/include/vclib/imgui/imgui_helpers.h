@@ -218,6 +218,111 @@ inline bool ToolbarDropdownButton(const char* label, float heightPx = 28.0f)
     return clicked;
 }
 
+/**
+ * @brief Draws a non-interactive image for a built-in VCLib icon packed in the
+ * active ImGui font atlas.
+ */
+inline bool IconImage(
+    vcl::imgui::Icon icon,
+    const ImVec2&    iconSize = ImVec2(16.0f, 16.0f),
+    const ImVec4&    tintCol  = ImVec4(1.0f, 1.0f, 1.0f, 1.0f))
+{
+    const ImVec2               drawSize = vcl::imgui::scaled(iconSize);
+    vcl::imgui::IconAtlasEntry entry;
+    const float                maxDim = std::max(drawSize.x, drawSize.y);
+    if (!vcl::imgui::getIcon(icon, maxDim, entry))
+        return false;
+
+    ImGui::ImageWithBg(
+        entry.texRef,
+        drawSize,
+        entry.uv0,
+        entry.uv1,
+        ImVec4(0.0f, 0.0f, 0.0f, 0.0f),
+        tintCol);
+    return true;
+}
+
+/**
+ * @brief Draws a non-interactive image for a user-registered custom icon packed
+ * in the active ImGui font atlas, preserving its aspect ratio within @p
+ * iconSize.
+ */
+inline bool IconImage(
+    vcl::imgui::CustomIconId id,
+    const ImVec2&            iconSize = ImVec2(16.0f, 16.0f),
+    const ImVec4&            tintCol  = ImVec4(1.0f, 1.0f, 1.0f, 1.0f))
+{
+    const ImVec2               boxSize = vcl::imgui::scaled(iconSize);
+    vcl::imgui::IconAtlasEntry entry;
+    const float                maxDim = std::max(boxSize.x, boxSize.y);
+    if (!vcl::imgui::getIcon(id, maxDim, entry))
+        return false;
+
+    ImVec2 drawSize = boxSize;
+    if (entry.aspectRatio > 1.0f) {
+        drawSize.y = boxSize.x / entry.aspectRatio;
+    }
+    else if (entry.aspectRatio > 0.0f && entry.aspectRatio < 1.0f) {
+        drawSize.x = boxSize.y * entry.aspectRatio;
+    }
+
+    ImGui::ImageWithBg(
+        entry.texRef,
+        drawSize,
+        entry.uv0,
+        entry.uv1,
+        ImVec4(0.0f, 0.0f, 0.0f, 0.0f),
+        tintCol);
+    return true;
+}
+
+/**
+ * @brief Draws a `vcl::imgui::IconBadge` (built-in icon, registered custom
+ * icon, or Codicon/UTF-8 glyph) and shows its tooltip on hover if non-empty.
+ *
+ * @param[in] badge: The badge descriptor to render.
+ * @param[in] sizePx: Logical icon box size in pixels (for image-based badges).
+ */
+inline void DrawIconBadge(
+    const vcl::imgui::IconBadge& badge,
+    float                        sizePx = 16.0f)
+{
+    if (badge.isEmpty())
+        return;
+
+    bool drawn = false;
+    switch (badge.kind) {
+    case vcl::imgui::IconBadge::Kind::BUILTIN:
+        drawn = ImGui::IconImage(
+            badge.builtin,
+            ImVec2(sizePx, sizePx),
+            badge.useTint ? badge.tint : ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        break;
+    case vcl::imgui::IconBadge::Kind::CUSTOM:
+        drawn = ImGui::IconImage(
+            badge.customId,
+            ImVec2(sizePx, sizePx),
+            badge.useTint ? badge.tint : ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        break;
+    case vcl::imgui::IconBadge::Kind::GLYPH:
+        if (badge.useTint) {
+            ImGui::TextColored(badge.tint, "%s", badge.glyph.c_str());
+        }
+        else {
+            ImGui::TextUnformatted(badge.glyph.c_str());
+        }
+        drawn = true;
+        break;
+    case vcl::imgui::IconBadge::Kind::NONE: break;
+    }
+
+    if (drawn && !badge.tooltip.empty() &&
+        ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("%s", badge.tooltip.c_str());
+    }
+}
+
 } // namespace ImGui
 
 #endif // VCL_IMGUI_IMGUI_HELPERS_H
