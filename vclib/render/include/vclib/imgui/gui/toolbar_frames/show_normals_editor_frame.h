@@ -11,9 +11,9 @@
 #include "../../icons_codicons.h"
 #include "../../imgui_helpers.h"
 #include "../editor_frame.h"
+#include "../editor_settings_frames/show_normals_editor_settings_frame.h"
 
 #include <vclib/render/editors/show_normals_editor.h>
-#include <vclib/space/core/color.h>
 
 #include <imgui/imgui.h>
 
@@ -59,93 +59,10 @@ public:
             ImGui::SetTooltip("Show Normals Settings");
 
         if (ImGui::BeginPopup("##SNSettingsPopup")) {
-            drawShowNormalsSettings();
-            ImGui::EndPopup();
-        }
-    }
-
-private:
-    void drawShowNormalsSettings()
-    {
-        vcl::ShowNormalsEditorSettings& sts = mEditor->settings();
-
-        // Edit mode
-        static const char* editModeNames[] = {
-            "None", "Selected Object", "Visible Objects", "All Objects"};
-        int currentMode = vcl::toUnderlying(sts.editMode);
-        ImGui::RowLabel("Apply to:");
-        ImGui::SetNextItemWidth(scaled(150.0f));
-        if (ImGui::BeginCombo("##SNEditMode", editModeNames[currentMode])) {
-            for (int n = 0; n < IM_ARRAYSIZE(editModeNames); n++) {
-                bool selected = (n == currentMode);
-                if (ImGui::Selectable(editModeNames[n], selected)) {
-                    sts.editMode =
-                        static_cast<vcl::EditorSettings::EditMode>(n);
-                    mEditor->refreshSettings();
-                }
-                if (selected)
-                    ImGui::SetItemDefaultFocus();
+            if (ShowNormalsEditorSettingsFrame::draw(mEditor->settings())) {
+                mEditor->refreshSettings();
             }
-            ImGui::EndCombo();
-        }
-
-        ImGui::Separator();
-
-        // Vertex Normals
-        if (ImGui::Checkbox("Show Vertex Normals", &sts.showVertexNormals)) {
-            mEditor->refreshSettings();
-        }
-        ImGui::SameLine();
-        ImGui::ColorEdit4(
-            "##SNVertexColor",
-            [&] { return sts.vertexNormalColor; },
-            [&](vcl::Color c) {
-                sts.vertexNormalColor = c;
-                mEditor->refreshSettings();
-            },
-            ImGuiColorEditFlags_NoInputs);
-
-        // Face Normals
-        if (ImGui::Checkbox("Show Face Normals", &sts.showFaceNormals)) {
-            mEditor->refreshSettings();
-        }
-        ImGui::SameLine();
-        ImGui::ColorEdit4(
-            "##SNFaceColor",
-            [&] { return sts.faceNormalColor; },
-            [&](vcl::Color c) {
-                sts.faceNormalColor = c;
-                mEditor->refreshSettings();
-            },
-            ImGuiColorEditFlags_NoInputs);
-
-        ImGui::Separator();
-
-        // Length Ratio
-        float lengthRatio = sts.normalLengthRatio;
-        ImGui::RowLabel("Length Ratio:");
-        ImGui::SetNextItemWidth(scaled(150.0f));
-        if (ImGui::SliderFloat(
-                "##SNLengthRatio", &lengthRatio, 0.0f, 1.0f, "%.2f")) {
-            sts.normalLengthRatio = lengthRatio;
-            mEditor->refresh();
-        }
-
-        // Lines width
-        float thickness = sts.thickness;
-        ImGui::RowLabel("Lines Width:");
-        ImGui::SetNextItemWidth(scaled(150.0f));
-        if (ImGui::SliderFloat(
-                "##SNThickness", &thickness, 1.0f, 10.0f, "%.1f")) {
-            sts.thickness = thickness;
-            mEditor->refreshSettings();
-        }
-
-        ImGui::Separator();
-
-        if (ImGui::Button("Reset Defaults")) {
-            sts.resetDefaults();
-            mEditor->refresh();
+            ImGui::EndPopup();
         }
     }
 };
@@ -153,7 +70,8 @@ private:
 template<typename ViewerType>
 struct EditorFrameTraits<vcl::ShowNormalsEditor, ViewerType>
 {
-    using ToolbarFrameType = ShowNormalsEditorFrameImgui<ViewerType>;
+    using ToolbarFrameType  = ShowNormalsEditorFrameImgui<ViewerType>;
+    using SettingsFrameType = ShowNormalsEditorSettingsFrame;
 };
 
 } // namespace vcl::imgui

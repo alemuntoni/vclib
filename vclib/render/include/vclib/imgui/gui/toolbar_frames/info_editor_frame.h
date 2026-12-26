@@ -11,10 +11,9 @@
 #include "../../icons_codicons.h"
 #include "../../imgui_helpers.h"
 #include "../editor_frame.h"
+#include "../editor_settings_frames/info_editor_settings_frame.h"
 
 #include <vclib/render/editors/info_editor.h>
-
-#include <vclib/space/core.h>
 
 #include <imgui/imgui.h>
 
@@ -54,62 +53,19 @@ public:
             ImGui::SetTooltip("Info Tool Settings");
 
         if (ImGui::BeginPopup("##InfoSettingsPopup")) {
-            drawInfoSettings();
+            if (InfoEditorSettingsFrame::draw(mEditor->settings())) {
+                mEditor->refreshSettings();
+            }
             ImGui::EndPopup();
         }
-    }
-
-private:
-    void drawInfoSettings()
-    {
-        vcl::InfoEditorSettings& sts = mEditor->settings();
-
-        // Highlight width
-        float thickness = sts.thickness;
-        ImGui::RowLabel("Highlight Width:");
-        ImGui::SetNextItemWidth(scaled(130.0f));
-        if (ImGui::SliderFloat(
-                "##InfoThickness", &thickness, 1.0f, 10.0f, "%.1f")) {
-            sts.thickness = thickness;
-            mEditor->refreshSettings();
-        }
-
-        // Highlight color
-        ImGui::RowLabel("Highlight Color:");
-        ImGui::ColorEdit4(
-            "##InfoColor",
-            [&] { return sts.color; },
-            [&](vcl::Color c) {
-                sts.color = c;
-                mEditor->refreshSettings();
-            },
-            ImGuiColorEditFlags_NoInputs);
-        // Text Size
-        int textSize = sts.textSize;
-        ImGui::RowLabel("Text Size:");
-        ImGui::SetNextItemWidth(scaled(130.0f));
-        if (ImGui::SliderInt("##InfoTextSize", &textSize, 5, 100)) {
-            sts.textSize = textSize;
-            mEditor->refreshSettings();
-        }
-
-        // Text Color
-        ImGui::RowLabel("Text Color:");
-        ImGui::ColorEdit4(
-            "##InfoTextColor",
-            [&] { return sts.textColor; },
-            [&](vcl::Color c) {
-                sts.textColor = c;
-                mEditor->refreshSettings();
-            },
-            ImGuiColorEditFlags_NoInputs);
     }
 };
 
 template<typename ViewerType>
 struct EditorFrameTraits<vcl::InfoEditor, ViewerType>
 {
-    using ToolbarFrameType = InfoEditorFrameImgui<ViewerType>;
+    using ToolbarFrameType  = InfoEditorFrameImgui<ViewerType>;
+    using SettingsFrameType = InfoEditorSettingsFrame;
 };
 
 } // namespace vcl::imgui

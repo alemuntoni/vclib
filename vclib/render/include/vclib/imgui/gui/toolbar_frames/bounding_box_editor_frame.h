@@ -11,9 +11,9 @@
 #include "../../icons_codicons.h"
 #include "../../imgui_helpers.h"
 #include "../editor_frame.h"
+#include "../editor_settings_frames/bounding_box_editor_settings_frame.h"
 
 #include <vclib/render/editors/bounding_box_editor.h>
-#include <vclib/space/core/color.h>
 
 #include <imgui/imgui.h>
 
@@ -54,63 +54,19 @@ public:
             ImGui::SetTooltip("Bounding Box Settings");
 
         if (ImGui::BeginPopup("##BBSettingsPopup")) {
-            drawBoundingBoxSettings();
+            if (BoundingBoxEditorSettingsFrame::draw(mEditor->settings())) {
+                mEditor->refreshSettings();
+            }
             ImGui::EndPopup();
         }
-    }
-
-private:
-    void drawBoundingBoxSettings()
-    {
-        vcl::BoundingBoxEditorSettings& sts = mEditor->settings();
-
-        // Edit mode
-        static const char* editModeNames[] = {
-            "None", "Selected Object", "Visible Objects", "All Objects"};
-        int currentMode = vcl::toUnderlying(sts.editMode);
-        ImGui::RowLabel("Apply to:");
-        ImGui::SetNextItemWidth(scaled(130.0f));
-        if (ImGui::BeginCombo("##BBEditMode", editModeNames[currentMode])) {
-            for (int n = 0; n < IM_ARRAYSIZE(editModeNames); n++) {
-                bool selected = (n == currentMode);
-                if (ImGui::Selectable(editModeNames[n], selected)) {
-                    sts.editMode =
-                        static_cast<vcl::EditorSettings::EditMode>(n);
-                    mEditor->refreshSettings();
-                }
-                if (selected)
-                    ImGui::SetItemDefaultFocus();
-            }
-            ImGui::EndCombo();
-        }
-
-        // Lines width
-        float thickness = sts.thickness;
-        ImGui::RowLabel("Lines Width:");
-        ImGui::SetNextItemWidth(scaled(130.0f));
-        if (ImGui::SliderFloat(
-                "##BBThickness", &thickness, 1.0f, 10.0f, "%.1f")) {
-            sts.thickness = thickness;
-            mEditor->refreshSettings();
-        }
-
-        // Lines color
-        ImGui::RowLabel("Lines Color:");
-        ImGui::ColorEdit4(
-            "##BBColor",
-            [&] { return sts.color; },
-            [&](vcl::Color c) {
-                sts.color = c;
-                mEditor->refreshSettings();
-            },
-            ImGuiColorEditFlags_NoInputs);
     }
 };
 
 template<typename ViewerType>
 struct EditorFrameTraits<vcl::BoundingBoxEditor, ViewerType>
 {
-    using ToolbarFrameType = BoundingBoxEditorFrameImgui<ViewerType>;
+    using ToolbarFrameType  = BoundingBoxEditorFrameImgui<ViewerType>;
+    using SettingsFrameType = BoundingBoxEditorSettingsFrame;
 };
 
 } // namespace vcl::imgui

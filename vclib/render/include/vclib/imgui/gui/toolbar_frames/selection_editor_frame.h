@@ -11,6 +11,7 @@
 #include "../../icons_codicons.h"
 #include "../../imgui_helpers.h"
 #include "../editor_frame.h"
+#include "../editor_settings_frames/selection_editor_settings_frame.h"
 
 #include <vclib/render/editors/selection_editor.h>
 
@@ -73,56 +74,19 @@ public:
             ImGui::SetTooltip("Selection Settings");
 
         if (ImGui::BeginPopup("##SelSettingsPopup")) {
-            drawSelectionSettings();
+            if (SelectionEditorSettingsFrame::draw(mEditor->settings())) {
+                mEditor->refreshSettings();
+            }
             ImGui::EndPopup();
         }
-    }
-
-private:
-    void drawSelectionSettings()
-    {
-        vcl::SelectionEditorSettings& sts = mEditor->settings();
-
-        // Edit mode
-        static const char* editModeNames[] = {
-            "None", "Selected Object", "Visible Objects", "All Objects"};
-        int currentMode = vcl::toUnderlying(sts.editMode);
-        ImGui::RowLabel("Apply to:");
-        ImGui::SetNextItemWidth(scaled(130.0f));
-        if (ImGui::BeginCombo("##SelEditMode", editModeNames[currentMode])) {
-            for (int n = 0; n < IM_ARRAYSIZE(editModeNames); n++) {
-                bool selected = (n == currentMode);
-                if (n == 0 || n == 3)
-                    ImGui::BeginDisabled();
-                if (ImGui::Selectable(editModeNames[n], selected)) {
-                    sts.editMode =
-                        static_cast<vcl::EditorSettings::EditMode>(n);
-                    mEditor->refreshSettings();
-                }
-                if (n == 0 || n == 3)
-                    ImGui::EndDisabled();
-                if (selected)
-                    ImGui::SetItemDefaultFocus();
-            }
-            ImGui::EndCombo();
-        }
-
-        // Only visible checkbox
-        bool onlyVisible = sts.onlyVisible;
-        ImGui::Checkbox(
-            "Only Visible Faces",
-            [&] { return onlyVisible; },
-            [&](bool v) {
-                sts.onlyVisible = v;
-                mEditor->refreshSettings();
-            });
     }
 };
 
 template<typename ViewerType>
 struct EditorFrameTraits<vcl::SelectionEditor, ViewerType>
 {
-    using ToolbarFrameType = SelectionEditorFrameImgui<ViewerType>;
+    using ToolbarFrameType  = SelectionEditorFrameImgui<ViewerType>;
+    using SettingsFrameType = SelectionEditorSettingsFrame;
 };
 
 } // namespace vcl::imgui

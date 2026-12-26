@@ -24,16 +24,20 @@ public:
 };
 
 /**
- * @brief Traits struct to associate an Editor type with its ImGui Frame type.
+ * @brief Traits struct to associate an Editor type with its ImGui toolbar and
+ * settings frame types.
  *
- * Specializations of this struct should define `ToolbarFrameType` as the class
- * that implements the UI frame for the specific editor. If no frame is
- * associated, `ToolbarFrameType` defaults to `void`.
+ * Specializations of this struct should define:
+ * - `ToolbarFrameType`: class implementing `EditorFrameImgui` for the toolbar
+ *   (or `void` if none).
+ * - `SettingsFrameType`: class providing `static bool draw(SettingsType&, bool)`
+ *   for the toolbar popup and `SettingsDialog` (or `void` if none).
  */
 template<template<typename> typename EditorT, typename ViewerType>
 struct EditorFrameTraits
 {
-    using ToolbarFrameType = void;
+    using ToolbarFrameType  = void;
+    using SettingsFrameType = void;
 };
 
 } // namespace vcl::imgui
