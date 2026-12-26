@@ -120,8 +120,15 @@ public:
      * @param[in] viewportWidthPx: Current 3D viewport width in physical pixels.
      * @param[in] viewportHeightPx: Current 3D viewport height in physical
      * pixels.
+     * @param[in] nestedOverlay: Optional callback invoked inside the modal's
+     * popup stack (before `ImGui::EndPopup()`) so child modals such as
+     * `FileDialogFallbackModal` can open above Screenshot without dismissing
+     * it.
      */
-    void draw(uint viewportWidthPx, uint viewportHeightPx)
+    void draw(
+        uint                         viewportWidthPx,
+        uint                         viewportHeightPx,
+        const std::function<void()>& nestedOverlay = {})
     {
         static constexpr const char* POPUP_ID =
             ICON_CI_DEVICE_CAMERA " Save Screenshot###VCLibSaveScreenshot";
@@ -202,22 +209,32 @@ public:
             const bool cancelClicked =
                 ImGui::Button("Cancel", scaled(ImVec2(110.0f, 0.0f)));
 
+            bool closed = false;
             if ((saveClicked || (enterPressed && pathNonEmpty)) &&
                 pathNonEmpty) {
-                const std::string outPath(mFilePathBuffer);
+                const std::string           outPath(mFilePathBuffer);
                 const std::filesystem::path p(outPath);
                 if (p.has_filename() && !p.filename().empty()) {
                     mLastFilename = p.filename().string();
                 }
                 const uint mult = static_cast<uint>(std::max(1, mMultiplier));
                 ImGui::CloseCurrentPopup();
+                closed = true;
                 if (mOnSave) {
                     mOnSave(outPath, mult);
                 }
             }
-            else if (cancelClicked || !openModal ||
-                     ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            else if (
+                cancelClicked || !openModal ||
+                (ImGui::IsWindowFocused(
+                     ImGuiFocusedFlags_RootAndChildWindows) &&
+                 ImGui::IsKeyPressed(ImGuiKey_Escape))) {
                 ImGui::CloseCurrentPopup();
+                closed = true;
+            }
+
+            if (!closed && nestedOverlay) {
+                nestedOverlay();
             }
 
             ImGui::EndPopup();

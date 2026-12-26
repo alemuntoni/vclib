@@ -167,6 +167,138 @@ bool testSavedLayout(vcl::glfw::Application& app)
     return true;
 }
 
+bool testNestedFileDialogFallback()
+{
+    // Verify that opening FileDialogFallbackModal while SettingsDialog or
+    // ScreenshotModal is open keeps the parent modal alive (nested popup
+    // stack depth == 2) instead of closing it.
+    struct DummyTab : vcl::imgui::SettingsDialogTab
+    {
+        unsigned drawCount = 0;
+
+        std::string category() const override { return "Test"; }
+        std::string name() const override { return "General"; }
+        void        onOpen() override {}
+        void        draw() override { ++drawCount; }
+        void        resetToDefaults() override {}
+        void        applySettings() override {}
+        void        saveSettings(nlohmann::json&) const override {}
+    };
+
+    // Phase 1: SettingsDialog + nested FileDialogFallbackModal
+    {
+        Window window("NestedFallbackSettings", 800, 600);
+        window.setIniFilename("");
+
+        vcl::imgui::SettingsDialogData settingsData;
+        auto                           tab = std::make_shared<DummyTab>();
+        settingsData.addTab(tab);
+        vcl::imgui::SettingsDialog          settingsDialog;
+        vcl::imgui::FileDialogFallbackModal fallbackModal;
+
+        int  stackSize  = 0;
+        bool bothActive = false;
+
+        window.setOverlayCallback([&]() {
+            bool fallbackDrawn = false;
+            auto drawFallback  = [&]() {
+                if (!fallbackDrawn) {
+                    fallbackModal.draw();
+                    fallbackDrawn = true;
+                }
+            };
+
+            settingsDialog.draw(drawFallback);
+            if (!fallbackDrawn) {
+                fallbackModal.draw();
+            }
+
+            const ImGuiContext* ctx = ImGui::GetCurrentContext();
+            stackSize               = ctx->OpenPopupStack.Size;
+            const ImGuiWindow* settingsWin =
+                ImGui::FindWindowByName("###VCLibSettingsDlg");
+            const ImGuiWindow* fbWin =
+                ImGui::FindWindowByName("###VCLibFileFallback");
+            bothActive =
+                settingsWin && settingsWin->Active && fbWin && fbWin->Active;
+        });
+
+        settingsDialog.open(settingsData, "");
+        window.paint();
+        window.paint();
+        const unsigned drawsBeforeFallback = tab->drawCount;
+
+        vcl::imgui::FileDialogOptions opts;
+        opts.title = "Load Panorama";
+        fallbackModal.open(opts, [](const std::string&) {});
+        window.paint();
+        window.paint();
+
+        if (stackSize != 2 || !bothActive ||
+            tab->drawCount <= drawsBeforeFallback) {
+            std::cerr << "FileDialogFallbackModal failed to nest over "
+                         "SettingsDialog (popup stack="
+                      << stackSize << ", bothActive=" << bothActive << ")\n";
+            return false;
+        }
+    }
+
+    // Phase 2: ScreenshotModal + nested FileDialogFallbackModal
+    {
+        Window window("NestedFallbackScreenshot", 800, 600);
+        window.setIniFilename("");
+
+        vcl::imgui::ScreenshotModal         screenshotModal;
+        vcl::imgui::FileDialogFallbackModal fallbackModal;
+
+        int  stackSize  = 0;
+        bool bothActive = false;
+
+        window.setOverlayCallback([&]() {
+            bool fallbackDrawn = false;
+            auto drawFallback  = [&]() {
+                if (!fallbackDrawn) {
+                    fallbackModal.draw();
+                    fallbackDrawn = true;
+                }
+            };
+
+            screenshotModal.draw(800, 600, drawFallback);
+            if (!fallbackDrawn) {
+                fallbackModal.draw();
+            }
+
+            const ImGuiContext* ctx = ImGui::GetCurrentContext();
+            stackSize               = ctx->OpenPopupStack.Size;
+            const ImGuiWindow* shotWin =
+                ImGui::FindWindowByName("###VCLibSaveScreenshot");
+            const ImGuiWindow* fbWin =
+                ImGui::FindWindowByName("###VCLibFileFallback");
+            bothActive = shotWin && shotWin->Active && fbWin && fbWin->Active;
+        });
+
+        screenshotModal.open("");
+        window.paint();
+        window.paint();
+
+        vcl::imgui::FileDialogOptions opts;
+        opts.title       = "Save Screenshot";
+        opts.defaultName = "screenshot.png";
+        fallbackModal.open(opts, [](const std::string&) {});
+        window.paint();
+        window.paint();
+
+        if (stackSize != 2 || !bothActive) {
+            std::cerr << "FileDialogFallbackModal failed to nest over "
+                         "ScreenshotModal (popup stack="
+                      << stackSize << ", bothActive=" << bothActive << ")\n";
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /**
  * @brief Test that the ImGuiDockDrawer draws its UI only in the ImGui frames,
  * not when the canvas draws the scene content (e.g. for a screenshot), that the
@@ -184,7 +316,8 @@ int main(int argc, char** argv)
     using Preset = vcl::imgui::MeshViewer::LayoutPreset;
 
     if (!testScreenshot() || !testMeshViewerLayout(app, Preset::VSCODE) ||
-        !testMeshViewerLayout(app, Preset::QT_LIKE) || !testSavedLayout(app))
+        !testMeshViewerLayout(app, Preset::QT_LIKE) || !testSavedLayout(app) ||
+        !testNestedFileDialogFallback())
         return 1;
     return 0;
 }

@@ -93,8 +93,12 @@ public:
     /**
      * @brief Draws the modal Settings dialog when open. Should be called from
      * the host window's overlay callback.
+     *
+     * @param[in] nestedOverlay: Optional callback invoked inside the modal's
+     * popup stack (before `ImGui::EndPopup()`) so child modals such as
+     * `FileDialogFallbackModal` can open above Settings without dismissing it.
      */
-    void draw()
+    void draw(const std::function<void()>& nestedOverlay = {})
     {
         static constexpr const char* POPUP_ID = "Settings###VCLibSettingsDlg";
 
@@ -225,9 +229,11 @@ public:
             ImGui::SetCursorPosX(rightPosX);
         }
 
+        bool closed = !openFlag;
         if (ImGui::Button("OK", ImVec2(btnW, 0.0f))) {
             applyAndMaybeSave();
             ImGui::CloseCurrentPopup();
+            closed = true;
         }
         ImGui::SameLine();
         if (ImGui::Button("Apply", ImVec2(btnW, 0.0f))) {
@@ -236,6 +242,11 @@ public:
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(btnW, 0.0f))) {
             ImGui::CloseCurrentPopup();
+            closed = true;
+        }
+
+        if (!closed && nestedOverlay) {
+            nestedOverlay();
         }
 
         ImGui::EndPopup();

@@ -1102,9 +1102,18 @@ private:
             const uint    vh     = pxSize.y() > 0.0 ?
                                        static_cast<uint>(pxSize.y()) :
                                        mViewer.height();
-            mScreenshotModal.draw(vw, vh);
-            mSettingsDialog.draw();
-            mFileDialogFallback.draw();
+            bool fallbackDrawn = false;
+            auto drawFallback  = [&]() {
+                if (!fallbackDrawn) {
+                    mFileDialogFallback.draw();
+                    fallbackDrawn = true;
+                }
+            };
+            mScreenshotModal.draw(vw, vh, drawFallback);
+            mSettingsDialog.draw(drawFallback);
+            if (!fallbackDrawn) {
+                mFileDialogFallback.draw();
+            }
         });
     }
 
