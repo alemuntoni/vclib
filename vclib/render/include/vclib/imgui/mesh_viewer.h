@@ -33,6 +33,7 @@
 #include <vclib/render/settings.h>
 #include <vclib/render/settings/dialog_directories.h>
 #include <vclib/render/settings/render_mode.h>
+#include <vclib/render/settings/render_settings_io.h>
 #include <vclib/render/settings/viewer_settings.h>
 #include <vclib/render/undo_redo.h>
 
@@ -40,6 +41,8 @@
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <filesystem>
@@ -108,8 +111,9 @@ private:
     ScreenshotModal           mScreenshotModal;
     FileDialogFallbackModal   mFileDialogFallback;
 
-    std::string  mSettingsFilePath;
-    LayoutPreset mLayoutPreset = LayoutPreset::VSCODE;
+    std::string             mSettingsFilePath;
+    vcl::MeshRenderSettings mDefaultMeshRenderSettings;
+    LayoutPreset            mLayoutPreset = LayoutPreset::VSCODE;
 
 public:
     /**
@@ -117,17 +121,23 @@ public:
      * menu bar, and VS Code layout preset.
      *
      * @param[in] title: Title of the host OS window.
+     * @param[in] settingsFilePath: Path to the shared `render_settings.json`
+     * file. If empty, `vcl::defaultRenderSettingsFilePath()` is used.
      */
-    explicit MeshViewerT(const std::string& title = "VCLib Mesh Viewer") :
+    explicit MeshViewerT(
+        const std::string& title            = "VCLib Mesh Viewer",
+        const std::string& settingsFilePath = "") :
             mWindow(title, 1280, 800),
             mDrawableObjectVector(
                 std::make_shared<vcl::DrawableObjectVector>()),
             mViewer(VIEWPORT_TITLE, 800, 600, &mWindow),
             mMeshListPanel(mDrawableObjectVector),
-            mMeshRenderSettingsPanel(mDrawableObjectVector)
+            mMeshRenderSettingsPanel(mDrawableObjectVector),
+            mSettingsFilePath(settingsFilePath)
     {
         setupIniPersistence();
         setupViewer();
+        loadInitialSettings();
         setupPanels();
         setupOverlays();
         setupMenuBar();
@@ -140,6 +150,19 @@ public:
     MeshViewerT& operator=(const MeshViewerT&) = delete;
     MeshViewerT(MeshViewerT&&)                 = delete;
     MeshViewerT& operator=(MeshViewerT&&)      = delete;
+
+    /**
+     * @brief Returns the path to the shared render settings JSON file.
+     */
+    const std::string& settingsFilePath() const { return mSettingsFilePath; }
+
+    /**
+     * @brief Sets the path to the shared render settings JSON file.
+     */
+    void setSettingsFilePath(const std::string& path)
+    {
+        mSettingsFilePath = path;
+    }
 
     /**
      * @brief Returns the underlying DockWindowT host for custom panels, menus,
@@ -285,6 +308,7 @@ public:
     template<vcl::DrawableObjectConcept ObjType>
     uint pushDrawableObject(ObjType&& obj)
     {
+        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const uint id = mViewer.pushDrawableObject(std::forward<ObjType>(obj));
         mMeshRenderSettingsPanel.selectDefaultTab();
         mWindow.requestLayoutSettle(2);
@@ -299,6 +323,7 @@ public:
      */
     uint pushDrawableObject(std::shared_ptr<vcl::DrawableObject> obj)
     {
+        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const uint id = mViewer.pushDrawableObject(std::move(obj));
         mMeshRenderSettingsPanel.selectDefaultTab();
         mWindow.requestLayoutSettle(2);
@@ -316,6 +341,10 @@ public:
     requires std::ranges::input_range<R>
     uint pushDrawableObjects(R&& objs)
     {
+        for (auto&& obj : objs) {
+            vcl::applyDefaultMeshRenderSettings(
+                obj, mDefaultMeshRenderSettings);
+        }
         const uint id = mViewer.pushDrawableObjects(std::forward<R>(objs));
         mMeshRenderSettingsPanel.selectDefaultTab();
         mWindow.requestLayoutSettle(2);
@@ -355,6 +384,7 @@ public:
     template<vcl::DrawableObjectConcept ObjType>
     bool insertDrawableObject(uint pos, ObjType&& obj)
     {
+        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const bool ok =
             mViewer.insertDrawableObject(pos, std::forward<ObjType>(obj));
         if (ok) {
@@ -376,6 +406,7 @@ public:
         uint                                 pos,
         std::shared_ptr<vcl::DrawableObject> obj)
     {
+        vcl::applyDefaultMeshRenderSettings(obj, mDefaultMeshRenderSettings);
         const bool ok = mViewer.insertDrawableObject(pos, std::move(obj));
         if (ok) {
             mMeshRenderSettingsPanel.selectDefaultTab();
@@ -407,7 +438,10 @@ public:
     template<template<typename> typename EditorT>
     auto pushEditor(bool active = false)
     {
-        auto editor = mViewer.template pushEditor<EditorT>(active);
+        const nlohmann::json j =
+            vcl::loadRenderSettingsJson(mSettingsFilePath);
+
+        auto editor = mViewer.template pushEditor<EditorT>(active, j);
 
         if constexpr (std::is_same_v<
                           EditorT<ViewerType>,
@@ -570,12 +604,14 @@ protected:
 private:
     void setupIniPersistence()
     {
+        if (mSettingsFilePath.empty()) {
+            mSettingsFilePath = vcl::defaultRenderSettingsFilePath();
+        }
+
         try {
             const std::filesystem::path configDir =
                 vcl::appConfigDirectory("vclib");
             std::filesystem::create_directories(configDir);
-            mSettingsFilePath =
-                (configDir / vcl::RENDER_SETTINGS_FILE_NAME).string();
             mWindow.setIniFilename(
                 (configDir / "imgui_mesh_viewer.ini").string());
         }
@@ -583,6 +619,23 @@ private:
             // Fall back to disabled persistence if config dir is unavailable.
             mWindow.setIniFilename("");
         }
+    }
+
+    void loadInitialSettings()
+    {
+        const nlohmann::json j =
+            vcl::loadRenderSettingsJson(mSettingsFilePath);
+        if (!j.empty()) {
+            try {
+                mViewer.loadSettings(j);
+                setViewerSettings(mViewer.viewerSettings());
+            }
+            catch (...) {
+                // Ignore malformed Viewer/Editors settings to avoid crashes.
+            }
+        }
+
+        mDefaultMeshRenderSettings = vcl::loadDefaultMeshRenderSettings(j);
     }
 
     void setupViewer()
