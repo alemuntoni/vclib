@@ -160,6 +160,7 @@ public:
                 mFilePathBuffer,
                 IM_ARRAYSIZE(mFilePathBuffer),
                 ImGuiInputTextFlags_EnterReturnsTrue);
+            const bool pathInputDeactivated = ImGui::IsItemDeactivated();
 
             if (showBrowse) {
                 ImGui::SameLine();
@@ -209,11 +210,27 @@ public:
             const bool cancelClicked =
                 ImGui::Button("Cancel", scaled(ImVec2(110.0f, 0.0f)));
 
+            const bool escapeClose =
+                ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
+                !ImGui::IsAnyItemActive() && !pathInputDeactivated &&
+                ImGui::IsKeyPressed(ImGuiKey_Escape);
+
             bool closed = false;
             if ((saveClicked || (enterPressed && pathNonEmpty)) &&
                 pathNonEmpty) {
-                const std::string           outPath(mFilePathBuffer);
-                const std::filesystem::path p(outPath);
+                std::filesystem::path p(mFilePathBuffer);
+                if (!p.has_filename() || p.filename().empty()) {
+                    p /= mLastFilename.empty() ? "screenshot.png" :
+                                                 mLastFilename;
+                }
+                else if (p.extension().empty()) {
+                    p += ".png";
+                }
+                else if (p.extension() == ".") {
+                    p += "png";
+                }
+
+                const std::string outPath = p.string();
                 if (p.has_filename() && !p.filename().empty()) {
                     mLastFilename = p.filename().string();
                 }
@@ -224,11 +241,7 @@ public:
                     mOnSave(outPath, mult);
                 }
             }
-            else if (
-                cancelClicked || !openModal ||
-                (ImGui::IsWindowFocused(
-                     ImGuiFocusedFlags_RootAndChildWindows) &&
-                 ImGui::IsKeyPressed(ImGuiKey_Escape))) {
+            else if (cancelClicked || !openModal || escapeClose) {
                 ImGui::CloseCurrentPopup();
                 closed = true;
             }
