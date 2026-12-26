@@ -20,6 +20,8 @@
 #include <vclib/imgui/gui/mesh_render_settings_panel.h>
 #include <vclib/imgui/gui/screenshot_modal.h>
 #include <vclib/imgui/gui/settings_dialog.h>
+#include <vclib/imgui/gui/settings_dialog/editor_settings_tab_impl.h>
+#include <vclib/imgui/gui/settings_dialog/mesh_render_settings_tab_impl.h>
 #include <vclib/imgui/gui/settings_dialog/settings_dialog_data.h>
 #include <vclib/imgui/gui/settings_dialog/viewer_settings_tab_impl.h>
 #include <vclib/imgui/gui/toolbar_frames/bounding_box_editor_frame.h>
@@ -460,6 +462,15 @@ public:
             });
         }
 
+        using SettingsFrame =
+            typename EditorFrameTraits<EditorT, ViewerType>::SettingsFrameType;
+        if constexpr (!std::is_same_v<SettingsFrame, void>) {
+            mSettingsData.addTab(
+                std::make_shared<
+                    EditorSettingsTabImpl<EditorT<ViewerType>, SettingsFrame>>(
+                    editor, editor->name()));
+        }
+
         using ToolbarFrameType =
             typename EditorFrameTraits<EditorT, ViewerType>::ToolbarFrameType;
         if constexpr (!std::is_same_v<ToolbarFrameType, void>) {
@@ -731,6 +742,7 @@ private:
                 [this](std::function<void(const std::string&)> onPicked) {
                     browsePanoramaFile(std::move(onPicked));
                 }));
+        setupMeshRenderSettingsTabs(mSettingsData, mDefaultMeshRenderSettings);
 
         mSettingsDialog.setOnAppliedCallback([this]() { mWindow.update(); });
         mSettingsDialog.setOnSaveErrorCallback([this](const std::string& msg) {
