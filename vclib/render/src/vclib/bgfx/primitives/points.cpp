@@ -14,99 +14,52 @@
 
 namespace vcl {
 
-/**
- * @brief Constructs a point set by referencing existing VertexBuffers.
- *
- * @param[in] vertexCount: Number of points.
- * @param[in] verts: VertexBuffer containing point positions.
- * Expected layout: an array of `float` with 3 components per point (x, y,
- * z), stored as consecutive floats: [x0, y0, z0, x1, y1, z1, ..., xn-1,
- * yn-1, zn-1]. The buffer must remain valid for the lifetime of this object.
- * @param[in] normals: Optional VertexBuffer containing per-point normals.
- * Expected layout: an array of `float` with 3 components per normal (x, y,
- * z), stored as consecutive floats: [nx0, ny0, nz0, nx1, ny1, nz1, ...,
- * nxn-1, nyn-1, nzn-1]. The buffer must remain valid for the lifetime of this
- * object.
- * @param[in] vertColors: Optional VertexBuffer containing per-point colors.
- * Expected layout: an array of `uint` with 4 channels per color in ABGR
- * order (A, B, G, R packed as a single 32-bit integer). The buffer must remain
- * valid for the lifetime of this object.
- */
 Points::Points(
-    const uint          vertexCount,
-    const VertexBuffer& verts,
-    const VertexBuffer& normals,
-    const VertexBuffer& vertColors)
+    uint                           vertexCount,
+    OwnedOrRefBuffer<VertexBuffer> verts,
+    OwnedOrRefBuffer<VertexBuffer> normals,
+    OwnedOrRefBuffer<VertexBuffer> vertColors)
 {
-    setVertices(vertexCount, verts);
+    setVertices(vertexCount, std::move(verts));
     if (normals.isValid()) {
-        setVertexNormals(vertexCount, normals);
+        setVertexNormals(vertexCount, std::move(normals));
     }
     if (vertColors.isValid()) {
-        setVertexColors(vertexCount, vertColors);
+        setVertexColors(vertexCount, std::move(vertColors));
     }
 }
 
-/**
- * @brief Sets point positions by referencing an existing VertexBuffer.
- *
- * @param[in] vertexCount: Number of points in the VertexBuffer.
- * @param[in] verts: VertexBuffer containing point positions.
- * Expected layout: an array of `float` with 3 components per point (x, y,
- * z), stored as consecutive floats: [x0, y0, z0, x1, y1, z1, ..., xn-1,
- * yn-1, zn-1]. The buffer must remain valid for the lifetime of this object.
- */
-void Points::setVertices(const uint vertexCount, const VertexBuffer& verts)
+void Points::setVertices(uint vertexCount, OwnedOrRefBuffer<VertexBuffer> verts)
 {
-    mVerPosCount = vertexCount;
-    mVertexPositions.setReferenced(&verts);
+    mVerPosCount           = vertexCount;
+    mVertexPositions       = std::move(verts);
     mIsUpdateProgramNeeded = true;
 }
 
-/**
- * @brief Sets per-point normals by referencing an existing VertexBuffer.
- *
- * @param[in] vNorCount: Number of normals in the VertexBuffer.
- * @param[in] vertNormals: VertexBuffer containing per-point normals.
- * Expected layout: an array of `float` with 3 components per normal (x, y,
- * z), stored as consecutive floats: [nx0, ny0, nz0, nx1, ny1, nz1, ...,
- * nxn-1, nyn-1, nzn-1]. The buffer must remain valid for the lifetime of this
- * object.
- */
-void Points::setVertexNormals(uint vNorCount, const VertexBuffer& vertNormals)
+void Points::setVertexNormals(
+    uint                           vNorCount,
+    OwnedOrRefBuffer<VertexBuffer> vertNormals)
 {
-    mVerNorCount = vNorCount;
-    mVertexNormals.setReferenced(&vertNormals);
+    mVerNorCount           = vNorCount;
+    mVertexNormals         = std::move(vertNormals);
     mIsUpdateProgramNeeded = true;
 }
 
-/**
- * @brief Sets per-point colors by referencing an existing VertexBuffer.
- *
- * @param[in] vColsCount: Number of colors in the VertexBuffer.
- * @param[in] vertColors: VertexBuffer containing per-point colors.
- * Expected layout: an array of `uint` with 4 channels per color in
- * ABGR order (A, B, G, R packed as a single 32-bit integer). The buffer
- * must remain valid for the lifetime of this object.
- */
-void Points::setVertexColors(uint vColsCount, const VertexBuffer& vertColors)
+void Points::setVertexColors(
+    uint                           vColsCount,
+    OwnedOrRefBuffer<VertexBuffer> vertColors)
 {
-    mVerColCount = vColsCount;
-    mVertexColors.setReferenced(&vertColors);
+    mVerColCount           = vColsCount;
+    mVertexColors          = std::move(vertColors);
     mIsUpdateProgramNeeded = true;
 }
 
-/**
- * @brief Sets per-point selection state by referencing an existing
- * BooleanBuffer.
- *
- * @param[in] vSelCount: Number of selection states in the BooleanBuffer.
- * @param[in] vertSels: The BooleanBuffer containing selection state.
- */
-void Points::setVertexSelection(uint vSelCount, const BooleanBuffer& vertSels)
+void Points::setVertexSelection(
+    uint                            vSelCount,
+    OwnedOrRefBuffer<BooleanBuffer> vertSels)
 {
-    mVerSelCount = vSelCount;
-    mSelectionBuffer.setReferenced(&vertSels);
+    mVerSelCount           = vSelCount;
+    mSelectionBuffer       = std::move(vertSels);
     mIsUpdateProgramNeeded = true;
 }
 

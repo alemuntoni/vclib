@@ -13,10 +13,14 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
+#include <numbers>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -147,7 +151,7 @@ TEST_CASE("Non-indexed glTF primitive loading on PolyMesh", "[io][gltf]")
 TEST_CASE("glTF PBR extensions loading", "[io][gltf]")
 {
     vcl::LoadSettings loadSettings;
-    loadSettings.loadTextureImages = true;
+    loadSettings.loadTextureImages = vcl::LoadSettings::TextureLoadingMode::ALL;
 
     SECTION("ClearcoatWicker.gltf (KHR_materials_clearcoat and sampler)")
     {
@@ -236,7 +240,7 @@ TEST_CASE("glTF textures, tangents and round-trip save/load", "[io][gltf]")
     GltfTestTempDirGuard tmpDir("vclib_test_gltf_roundtrip");
 
     vcl::LoadSettings loadSettings;
-    loadSettings.loadTextureImages = true;
+    loadSettings.loadTextureImages = vcl::LoadSettings::TextureLoadingMode::ALL;
 
     SECTION("DamagedHelmet textures and images round-trip (.gltf and .glb)")
     {
@@ -476,4 +480,283 @@ TEST_CASE("glTF textures, tangents and round-trip save/load", "[io][gltf]")
         REQUIRE(reloaded.faceCount() > orig.faceCount());
         REQUIRE(reloaded.materialCount() == 1);
     }
+
+    SECTION(
+        "TextureLoadingMode policy for external (.gltf) and embedded (.glb)")
+    {
+        using enum vcl::LoadSettings::TextureLoadingMode;
+        const std::string gltfPath =
+            VCLIB_EXAMPLE_MESHES_PATH "/gltf/DamagedHelmet/DamagedHelmet.gltf";
+
+        // Default (EMBEDDED_ONLY) on .gltf: external textures are not loaded
+        {
+            auto mesh = vcl::loadMesh<vcl::TriMesh>(gltfPath);
+            REQUIRE(mesh.materialCount() == 1);
+            REQUIRE(mesh.textureImageCount() == 0);
+            const auto& td = mesh.material(0).baseColorTextureDescriptor();
+            REQUIRE_FALSE(td.isNull());
+            REQUIRE_FALSE(td.embedded());
+
+            // Explicit loadTextureImages() hydrates external textures on demand
+            vcl::loadTextureImages(mesh);
+            REQUIRE_FALSE(mesh.textureImage(td.path()).isNull());
+        }
+
+        // NONE on .gltf: external textures are not loaded
+        {
+            vcl::LoadSettings noneSettings;
+            noneSettings.loadTextureImages = NONE;
+            auto mesh = vcl::loadMesh<vcl::TriMesh>(gltfPath, noneSettings);
+            REQUIRE(mesh.materialCount() == 1);
+            REQUIRE(mesh.textureImageCount() == 0);
+            REQUIRE_FALSE(
+                mesh.material(0).baseColorTextureDescriptor().embedded());
+        }
+
+        // Export a .glb with embedded images to test embedded loading modes
+        auto orig = vcl::loadMesh<vcl::TriMesh>(gltfPath, loadSettings);
+        const std::string glbPath = (tmpDir.path / "helmet_modes.glb").string();
+        {
+            vcl::SaveSettings saveSettings;
+            saveSettings.binary            = true;
+            saveSettings.saveTextureImages = true;
+            vcl::saveMesh(orig, glbPath, saveSettings);
+        }
+
+        // Default (EMBEDDED_ONLY) on .glb: embedded images are loaded
+        {
+            auto mesh = vcl::loadMesh<vcl::TriMesh>(glbPath);
+            REQUIRE(mesh.materialCount() == 1);
+            REQUIRE(mesh.textureImageCount() > 0);
+            const auto& td = mesh.material(0).baseColorTextureDescriptor();
+            REQUIRE_FALSE(td.isNull());
+            REQUIRE(td.embedded());
+            REQUIRE_FALSE(mesh.textureImage(td.path()).isNull());
+
+            // Saving without saveTextureImages skips embedded descriptors
+            const std::string noImgGltf =
+                (tmpDir.path / "helmet_no_embed.gltf").string();
+            vcl::SaveSettings saveNoImg;
+            saveNoImg.binary            = false;
+            saveNoImg.saveTextureImages = false;
+            vcl::saveMesh(mesh, noImgGltf, saveNoImg);
+
+            auto reloadedNoImg = vcl::loadMesh<vcl::TriMesh>(noImgGltf);
+            REQUIRE(reloadedNoImg.materialCount() == 1);
+            REQUIRE(reloadedNoImg.material(0)
+                        .baseColorTextureDescriptor()
+                        .isNull());
+        }
+
+        // NONE on .glb: embedded images are NOT decoded, descriptor is flagged
+        {
+            vcl::LoadSettings noneSettings;
+            noneSettings.loadTextureImages = NONE;
+            auto mesh = vcl::loadMesh<vcl::TriMesh>(glbPath, noneSettings);
+            REQUIRE(mesh.materialCount() == 1);
+            REQUIRE(mesh.textureImageCount() == 0);
+            const auto& td = mesh.material(0).baseColorTextureDescriptor();
+            REQUIRE_FALSE(td.isNull());
+            REQUIRE(td.embedded());
+            REQUIRE(mesh.textureImage(td.path()).isNull());
+
+            // loadTextureImages() skips embedded descriptors cleanly
+            REQUIRE_NOTHROW(vcl::loadTextureImages(mesh));
+            REQUIRE(mesh.textureImageCount() == 0);
+        }
+
+        // The path tells whether the texture is embedded: with the path of a
+        // file, its image is loaded from the file
+        {
+            using enum vcl::Material::TextureType;
+            auto  mesh = vcl::loadMesh<vcl::TriMesh>(glbPath);
+            auto& mat  = mesh.material(0);
+            auto& td   = mat.baseColorTextureDescriptor();
+            REQUIRE(td.embedded());
+            td.path() = mat.textureDescriptor(NORMAL).path();
+            CHECK(td.embedded());
+            td.path() = VCLIB_EXAMPLE_MESHES_PATH "/TextureDouble_A.png";
+            CHECK_FALSE(td.embedded());
+            vcl::loadTextureImages(mesh);
+            REQUIRE_FALSE(mesh.textureImage(td.path()).isNull());
+        }
+
+        // An embedded image saved in a .gltf becomes an external file
+        {
+            const std::string outPath =
+                (tmpDir.path / "helmet_extracted.gltf").string();
+            vcl::SaveSettings saveSettings;
+            saveSettings.binary            = false;
+            saveSettings.saveTextureImages = true;
+            vcl::saveMesh(
+                vcl::loadMesh<vcl::TriMesh>(glbPath), outPath, saveSettings);
+
+            auto mesh = vcl::loadMesh<vcl::TriMesh>(outPath, loadSettings);
+            REQUIRE(mesh.materialCount() == 1);
+            const auto& td = mesh.material(0).baseColorTextureDescriptor();
+            CHECK_FALSE(td.embedded());
+            CHECK(std::filesystem::exists(tmpDir.path / td.path()));
+            CHECK_FALSE(mesh.textureImage(td.path()).isNull());
+        }
+
+        // ALL on .glb: embedded images are loaded
+        {
+            auto mesh = vcl::loadMesh<vcl::TriMesh>(glbPath, loadSettings);
+            REQUIRE(mesh.materialCount() == 1);
+            REQUIRE(mesh.textureImageCount() > 0);
+            const auto& td = mesh.material(0).baseColorTextureDescriptor();
+            REQUIRE(td.embedded());
+            REQUIRE_FALSE(mesh.textureImage(td.path()).isNull());
+        }
+    }
+}
+
+TEST_CASE("glTF texture filters and wrap modes round-trip", "[io][gltf]")
+{
+    using enum vcl::TextureDescriptor::WrapMode;
+    using MinFilter = vcl::TextureDescriptor::MinificationFilter;
+    using MagFilter = vcl::TextureDescriptor::MagnificationFilter;
+
+    const std::vector<MinFilter> minFilters = {
+        MinFilter::NONE,
+        MinFilter::NEAREST,
+        MinFilter::LINEAR,
+        MinFilter::NEAREST_MIPMAP_NEAREST,
+        MinFilter::LINEAR_MIPMAP_NEAREST,
+        MinFilter::NEAREST_MIPMAP_LINEAR,
+        MinFilter::LINEAR_MIPMAP_LINEAR};
+    const std::vector<MagFilter> magFilters = {
+        MagFilter::NONE, MagFilter::NEAREST, MagFilter::LINEAR};
+    const auto wrapModes = {REPEAT, CLAMP_TO_EDGE, MIRRORED_REPEAT};
+
+    // a face, with its own material, for each combination: all the materials
+    // use the same image
+    vcl::TriMesh mesh;
+    mesh.addVertices(
+        vcl::Point3d(0, 0, 0), vcl::Point3d(1, 0, 0), vcl::Point3d(0, 1, 0));
+    mesh.enableFaceMaterialIndex();
+    for (auto minFilter : minFilters) {
+        for (auto magFilter : magFilters) {
+            for (auto wrapU : wrapModes) {
+                for (auto wrapV : wrapModes) {
+                    vcl::Material mat;
+                    mat.name() = std::to_string(mesh.materialCount());
+
+                    vcl::TextureDescriptor& tex =
+                        mat.baseColorTextureDescriptor();
+                    tex.path()      = "tex.png";
+                    tex.minFilter() = minFilter;
+                    tex.magFilter() = magFilter;
+                    tex.wrapU()     = wrapU;
+                    tex.wrapV()     = wrapV;
+
+                    const vcl::uint f            = mesh.addFace(0, 1, 2);
+                    mesh.face(f).materialIndex() = mesh.materialCount();
+                    mesh.pushMaterial(mat);
+                }
+            }
+        }
+    }
+
+    GltfTestTempDirGuard tmpDir("vclib_test_gltf_samplers");
+    const std::string    path = (tmpDir.path / "samplers.gltf").string();
+    vcl::saveMesh(mesh, path);
+
+    const auto loaded = vcl::loadMesh<vcl::TriMesh>(path);
+    REQUIRE(loaded.materialCount() == mesh.materialCount());
+    for (const vcl::Material& mat : loaded.materials()) {
+        const vcl::Material& expected = mesh.material(std::stoi(mat.name()));
+        INFO("material " << mat.name());
+        CHECK(
+            mat.baseColorTextureDescriptor() ==
+            expected.baseColorTextureDescriptor());
+    }
+}
+
+TEMPLATE_TEST_CASE(
+    "glTF materials of the faces round-trip",
+    "[io][gltf]",
+    vcl::TriMesh,
+    vcl::PolyMesh)
+{
+    using vcl::uint;
+    using vcl::USHORT_NULL;
+
+    // the same material for all the faces, sorted, not sorted, without
+    // materials
+    const std::vector<std::vector<vcl::ushort>> cases = {
+        {1, 1, 1, 1, 1},
+        {0, 0, 1, 2, 2},
+        {2, 0, 1, 0, 2},
+        {USHORT_NULL, USHORT_NULL, USHORT_NULL}
+    };
+
+    const bool  perFace   = GENERATE(true, false);
+    const auto& materials = cases[GENERATE(0, 1, 2, 3)];
+    CAPTURE(perFace, materials);
+
+    TestType mesh;
+    if (perFace)
+        mesh.enableFaceMaterialIndex();
+    else
+        mesh.enableVertexMaterialIndex();
+
+    for (uint i = 0; i < 3; ++i) {
+        vcl::Material mat;
+        mat.name() = std::to_string(i);
+        mesh.pushMaterial(mat);
+    }
+
+    // The i-th face is a regular polygon with center (3 * i, 0) and radius 1.
+    // The faces do not share vertices: the loader sets the materials of the
+    // vertices.
+    constexpr double SPACING = 3;
+    for (uint i = 0; i < materials.size(); ++i) {
+        const uint nSides = vcl::TriangleMeshConcept<TestType> ? 3 : 3 + i % 4;
+        std::vector<uint> face;
+        for (uint j = 0; j < nSides; ++j) {
+            const double a = 2 * std::numbers::pi * j / nSides;
+            face.push_back(mesh.addVertex(
+                vcl::Point3d(SPACING * i + std::cos(a), std::sin(a), 0)));
+            if (!perFace)
+                mesh.vertex(face.back()).materialIndex() = materials[i];
+        }
+        const uint f = mesh.addFace(face);
+        if (perFace)
+            mesh.face(f).materialIndex() = materials[i];
+    }
+
+    GltfTestTempDirGuard tmpDir("vclib_test_gltf_materials");
+    const std::string    path = (tmpDir.path / "materials.gltf").string();
+    vcl::saveMesh(mesh, path);
+
+    const auto loaded = vcl::loadMesh<TestType>(path);
+
+    // the loader adds a material for each primitive that has one: there must be
+    // a primitive for each used material
+    std::set<vcl::ushort> used(materials.begin(), materials.end());
+    used.erase(USHORT_NULL);
+    CHECK(loaded.materialCount() == used.size());
+
+    // the polygons are triangulated
+    std::vector<uint> nTriangles(materials.size(), 0);
+    for (const auto& f : loaded.faces()) {
+        const uint i = std::lround(f.vertex(0).position().x() / SPACING);
+        REQUIRE(i < materials.size());
+        ++nTriangles[i];
+        for (const auto& v : f.vertices()) {
+            CHECK(std::lround(v.position().x() / SPACING) == i);
+            if (materials[i] == USHORT_NULL) {
+                CHECK(v.materialIndex() == USHORT_NULL);
+            }
+            else {
+                REQUIRE(v.materialIndex() < loaded.materialCount());
+                CHECK(
+                    loaded.material(v.materialIndex()).name() ==
+                    std::to_string(materials[i]));
+            }
+        }
+    }
+    for (uint i = 0; i < materials.size(); ++i)
+        CHECK(nTriangles[i] == mesh.face(i).vertexCount() - 2);
 }

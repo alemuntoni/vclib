@@ -10,6 +10,7 @@
 
 // helpers for the tests of the OpenGL 2 resources shared by several windows
 
+#include <vclib/algorithms/mesh/import_export.h>
 #include <vclib/meshes.h>
 #include <vclib/render/drawable/drawable_mesh.h>
 
@@ -26,6 +27,7 @@
 #endif
 
 #include <cstdint>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -73,23 +75,38 @@ inline void createTexture(GLuint name, TextureSize size)
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+// where texturedTriangle() stores its texture coordinates
+enum class TexCoordsIn { VERTICES, WEDGES };
+
 // a triangle textured with an image of the given size (an unusual one, so that
 // its texture is not mistaken for another one): drawing it uploads the texture
-// in the current context
-inline vcl::DrawableMesh<vcl::TriMesh> texturedTriangle(TextureSize size)
+// in the current context. Without material indices (per vertex or per face,
+// following the texture coordinates) the triangle has no material.
+inline vcl::DrawableMesh<vcl::TriMesh> texturedTriangle(
+    TextureSize size,
+    TexCoordsIn texCoords       = TexCoordsIn::VERTICES,
+    bool        materialIndices = true)
 {
     vcl::TriMesh mesh;
     mesh.addVertex(vcl::Point3d(0, 0, 0));
     mesh.addVertex(vcl::Point3d(1, 0, 0));
     mesh.addVertex(vcl::Point3d(0, 1, 0));
     mesh.addFace(0, 1, 2);
-    mesh.enableVertexTexCoord();
-    mesh.enableVertexMaterialIndex();
-    mesh.vertex(0).texCoord() = vcl::Point2d(0, 0);
-    mesh.vertex(1).texCoord() = vcl::Point2d(1, 0);
-    mesh.vertex(2).texCoord() = vcl::Point2d(0, 1);
-    for (auto v : mesh.vertices())
-        v.materialIndex() = 0;
+    const double uv[] = {0, 0, 1, 0, 0, 1};
+    if (texCoords == TexCoordsIn::VERTICES) {
+        vcl::vertexTexCoordsFromBuffer(mesh, uv);
+        if (materialIndices) {
+            vcl::vertexMaterialIndicesFromRange(
+                mesh, std::views::repeat(0u, mesh.vertexCount()));
+        }
+    }
+    else {
+        vcl::faceWedgeTexCoordsFromBuffer(mesh, uv);
+        if (materialIndices) {
+            vcl::faceMaterialIndicesFromRange(
+                mesh, std::views::repeat(0u, mesh.faceCount()));
+        }
+    }
 
     const std::vector<std::uint32_t> pixels(size.first * size.second, ~0u);
     vcl::Material                    material;
@@ -98,11 +115,8 @@ inline vcl::DrawableMesh<vcl::TriMesh> texturedTriangle(TextureSize size)
     mesh.pushTextureImage(
         "texture.png", vcl::Image(pixels.data(), size.first, size.second));
 
-    vcl::DrawableMesh<vcl::TriMesh> drawable(mesh);
-    auto                            settings = drawable.renderSettings();
-    settings.setSurface(vcl::MeshRenderInfo::Surface::COLOR_VERTEX_TEX);
-    drawable.setRenderSettings(settings);
-    return drawable;
+    // the default surface uses the texture coordinates
+    return vcl::DrawableMesh<vcl::TriMesh>(mesh);
 }
 
 #endif // VCL_TESTS_RENDER_COMMON_OPENGL2_TEXTURES_H

@@ -15,86 +15,68 @@
 
 namespace vcl {
 
-Lines::Lines(const uint vertexCount, const VertexBuffer& verts)
+Lines::Lines(uint vertexCount, OwnedOrRefBuffer<VertexBuffer> verts)
 {
-    setVertices(vertexCount, verts);
+    setVertices(vertexCount, std::move(verts));
 }
 
-void Lines::setVertices(uint vertexCount, const VertexBuffer& verts)
+void Lines::setVertices(uint vertexCount, OwnedOrRefBuffer<VertexBuffer> verts)
 {
-    if (vertexCount != mVerPosCount)
-        mIsUpdateProgramNeeded = true;
-    mVerPosCount = vertexCount;
-    mVertexPositions.setReferenced(&verts);
-}
-
-void Lines::setIndices(uint indexCount, const IndexBuffer& indices)
-{
-    if (indexCount != mIndexCount)
-        mIsUpdateProgramNeeded = true;
-    mIndexCount = indexCount;
-    mIndices.setReferenced(&indices);
-}
-
-void Lines::setIndices(uint indexCount, IndexBuffer&& indices)
-{
-    mIndexCount = indexCount;
-    mIndices.setOwned(std::move(indices));
+    mVerPosCount           = vertexCount;
+    mVertexPositions       = std::move(verts);
     mIsUpdateProgramNeeded = true;
 }
 
-void Lines::setVertexColors(uint vColsCount, const VertexBuffer& vertexColors)
+void Lines::setIndices(uint indexCount, OwnedOrRefBuffer<IndexBuffer> indices)
 {
-    if (vColsCount != mVerColCount)
-        mIsUpdateProgramNeeded = true;
-    mVerColCount = vColsCount;
-    mVertexColors.setReferenced(&vertexColors);
-}
-
-void Lines::setLineColors(uint lColorCount, const IndexBuffer& lineColors)
-{
-    if (lColorCount != mLineColorCount)
-        mIsUpdateProgramNeeded = true;
-    mLineColorCount = lColorCount;
-    mLineColors.setReferenced(&lineColors);
-}
-
-void Lines::setLineColors(uint lColorCount, IndexBuffer&& lineColors)
-{
-    mLineColorCount = lColorCount;
-    mLineColors.setOwned(std::move(lineColors));
+    mIndexCount            = indexCount;
+    mIndices               = std::move(indices);
     mIsUpdateProgramNeeded = true;
 }
 
-void Lines::setVertexNormals(uint vNorCount, const VertexBuffer& vertexNormals)
+void Lines::setVertexColors(
+    uint                           vColsCount,
+    OwnedOrRefBuffer<VertexBuffer> vertexColors)
 {
-    if (vNorCount != mVerNorCount)
-        mIsUpdateProgramNeeded = true;
-    mVerNorCount = vNorCount;
-    mVertexNormals.setReferenced(&vertexNormals);
-}
-
-void Lines::setLineNormals(uint lNorCount, const VertexBuffer& lineNormals)
-{
-    if (lNorCount != mLineNorCount)
-        mIsUpdateProgramNeeded = true;
-    mLineNorCount = lNorCount;
-    mLineNormals.setReferenced(&lineNormals);
-}
-
-void Lines::setLineNormals(uint lNorCount, VertexBuffer&& lineNormals)
-{
-    mLineNorCount = lNorCount;
-    mLineNormals.setOwned(std::move(lineNormals));
+    mVerColCount           = vColsCount;
+    mVertexColors          = std::move(vertexColors);
     mIsUpdateProgramNeeded = true;
 }
 
-void Lines::setLineSelections(uint lSelCount, const BooleanBuffer& lineSels)
+void Lines::setLineColors(
+    uint                          lColorCount,
+    OwnedOrRefBuffer<IndexBuffer> lineColors)
 {
-    if (lSelCount != mLineSelCount)
-        mIsUpdateProgramNeeded = true;
-    mLineSelCount = lSelCount;
-    mLineSelections.setReferenced(&lineSels);
+    mLineColorCount        = lColorCount;
+    mLineColors            = std::move(lineColors);
+    mIsUpdateProgramNeeded = true;
+}
+
+void Lines::setVertexNormals(
+    uint                           vNorCount,
+    OwnedOrRefBuffer<VertexBuffer> vertexNormals)
+{
+    mVerNorCount           = vNorCount;
+    mVertexNormals         = std::move(vertexNormals);
+    mIsUpdateProgramNeeded = true;
+}
+
+void Lines::setLineNormals(
+    uint                           lNorCount,
+    OwnedOrRefBuffer<VertexBuffer> lineNormals)
+{
+    mLineNorCount          = lNorCount;
+    mLineNormals           = std::move(lineNormals);
+    mIsUpdateProgramNeeded = true;
+}
+
+void Lines::setLineSelections(
+    uint                            lSelCount,
+    OwnedOrRefBuffer<BooleanBuffer> lineSels)
+{
+    mLineSelCount          = lSelCount;
+    mLineSelections        = std::move(lineSels);
+    mIsUpdateProgramNeeded = true;
 }
 
 /**

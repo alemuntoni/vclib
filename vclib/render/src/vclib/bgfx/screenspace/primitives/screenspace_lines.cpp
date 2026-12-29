@@ -14,41 +14,45 @@
 namespace vcl {
 
 ScreenSpaceLines::ScreenSpaceLines(
-    const uint          vertexCount,
-    const VertexBuffer& verts)
+    uint                           vertexCount,
+    OwnedOrRefBuffer<VertexBuffer> verts)
 {
-    setVertices(vertexCount, verts);
+    setVertices(vertexCount, std::move(verts));
 }
 
-void ScreenSpaceLines::setVertices(uint vertexCount, const VertexBuffer& verts)
+void ScreenSpaceLines::setVertices(
+    uint                           vertexCount,
+    OwnedOrRefBuffer<VertexBuffer> verts)
 {
-    mVerPosCount = vertexCount;
-    mVertexPositions.setReferenced(&verts);
+    mVerPosCount           = vertexCount;
+    mVertexPositions       = std::move(verts);
     mIsUpdateProgramNeeded = true;
 }
 
-void ScreenSpaceLines::setIndices(uint indexCount, const IndexBuffer& indices)
+void ScreenSpaceLines::setIndices(
+    uint                          indexCount,
+    OwnedOrRefBuffer<IndexBuffer> indices)
 {
-    mIndexCount = indexCount;
-    mIndices.setReferenced(&indices);
+    mIndexCount            = indexCount;
+    mIndices               = std::move(indices);
     mIsUpdateProgramNeeded = true;
 }
 
 void ScreenSpaceLines::setVertexColors(
-    uint                vColsCount,
-    const VertexBuffer& vertexColors)
+    uint                           vColsCount,
+    OwnedOrRefBuffer<VertexBuffer> vertexColors)
 {
-    mVerColCount = vColsCount;
-    mVertexColors.setReferenced(&vertexColors);
+    mVerColCount           = vColsCount;
+    mVertexColors          = std::move(vertexColors);
     mIsUpdateProgramNeeded = true;
 }
 
 void ScreenSpaceLines::setLineColors(
-    uint               lColorCount,
-    const IndexBuffer& lineColors)
+    uint                          lColorCount,
+    OwnedOrRefBuffer<IndexBuffer> lineColors)
 {
-    mLineColorCount = lColorCount;
-    mLineColors.setReferenced(&lineColors);
+    mLineColorCount        = lColorCount;
+    mLineColors            = std::move(lineColors);
     mIsUpdateProgramNeeded = true;
 }
 
@@ -123,7 +127,7 @@ void ScreenSpaceLines::checkAndUpdateProgram() const
     if (mTopology == Topology::LINES && nv % 2 != 0) {
         throw std::runtime_error(
             "ScreenSpaceLines: For LINES topology, the number of " + primstr +
-            "must be even (each line requires 2 endpoints).");
+            " must be even (each line requires 2 endpoints).");
     }
     if (mTopology == Topology::LINE_STRIP && nv < 2) {
         throw std::runtime_error(

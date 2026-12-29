@@ -19,11 +19,14 @@
 #include "stb/save.h"
 #endif
 
+#include <vclib/io/file_info.h>
+
 #include <vclib/base.h>
 #include <vclib/mesh.h>
 #include <vclib/space/core.h>
 
 #include <cstddef>
+#include <filesystem>
 #include <set>
 #include <string>
 #include <vector>
@@ -64,7 +67,8 @@ inline void dispatchSaveImage(
  * @brief Returns the set of image formats supported for saving.
  *
  * The set contains all the image formats that can be saved using all the
- * external libraries compiled with VCLib.
+ * external libraries compiled with VCLib, and always `bmp`, which the built-in
+ * writer saves when no library does.
  *
  * @return A set of image formats supported for saving.
  */
@@ -81,6 +85,8 @@ inline std::set<FileFormat> saveImageFormats()
     auto fstb = stb::saveImageFormats();
     ff.insert(fstb.begin(), fstb.end());
 #endif
+
+    ff.insert(FileFormat("bmp", "Bitmap")); // the built-in writer
     return ff;
 }
 
@@ -216,29 +222,39 @@ template<MeshConcept MeshType, LoggerConcept LogType = NullLogger>
 void saveTextureImages(
     const MeshType&    mesh,
     const std::string& basePath,
-    const BitSet8&     textureTypesToSave = BitSet8::ALL(),
+    const BitSet16&    textureTypesToSave = BitSet16::ALL(),
     LogType&           log = nullLogger) requires HasMaterials<MeshType>
 {
+    using enum Material::TextureType;
+    constexpr uint N_TEXTURE_TYPES = toUnderlying(COUNT);
+    static_assert(
+        N_TEXTURE_TYPES <= BitSet16::SIZE,
+        "BitSet16 is too small for Material::TextureType::COUNT");
+
     // to avoid saving the same image multiple times
     std::set<std::string> savedImages;
 
     for (const Material& mat : mesh.materials()) {
-        using enum Material::TextureType;
-        const uint N_TEXTURE_TYPES = toUnderlying(COUNT);
         for (uint i = 0; i < N_TEXTURE_TYPES; ++i) {
             // supported textures to save
             if (textureTypesToSave[i]) {
                 const TextureDescriptor& t = mat.textureDescriptor(i);
-                if (!savedImages.contains(t.path())) {
+                if (!t.isNull() && !savedImages.contains(t.path())) {
                     const Image& img = mesh.textureImage(t.path());
-                    if (img.isNull() || t.isNull()) {
+                    if (img.isNull()) {
                         log.log(
                             LogType::WARNING_LOG,
                             "Cannot save null texture {}",
                             t.path());
                     }
                     else {
-                        saveImage(img, basePath + t.path());
+                        const std::filesystem::path fullPath(
+                            FileInfo::resolvePath(basePath, t.path()));
+                        if (fullPath.has_parent_path()) {
+                            std::filesystem::create_directories(
+                                fullPath.parent_path());
+                        }
+                        saveImage(img, fullPath.string());
                         savedImages.insert(t.path());
                     }
                 }

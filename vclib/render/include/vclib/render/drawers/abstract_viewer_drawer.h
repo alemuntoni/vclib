@@ -143,6 +143,11 @@ public:
             requestUpdate();
     }
 
+    /**
+     * @brief Clears all actions from the undo/redo stack.
+     */
+    void clearUndoRedoStack() { mUndoRedoStack.clear(); }
+
     void setOnEditorsEventsEnabledChangedCallback(
         std::function<void(bool)> callback)
     {
@@ -189,6 +194,7 @@ public:
     void setDrawableObjectVector(const std::shared_ptr<DrawableObjectVector>& v)
     {
         mDrawList = v;
+        mUndoRedoStack.clear();
 
         for (std::shared_ptr<EditorType>& editor : mEditors) {
             if (editor) {
@@ -775,13 +781,13 @@ public:
                 winPos, MatrixType(proj * view), vp, homogeneousNDC);
 
             this->focus(unproj);
-            derived()->update();
+            requestUpdate();
         };
 
         mReadRequested =
             DRA::DRW::readDepth(derived(), Point2i(p.x(), p.y()), callback);
         if (mReadRequested)
-            derived()->update();
+            requestUpdate();
     }
 
     /**
@@ -871,12 +877,12 @@ public:
             mReadRequested = false;
 
             idCallback(bestObjectId, bestCustomId, bestElementId);
-            derived()->update();
+            requestUpdate();
         };
 
         mReadRequested = DRA::DRW::readId(derived(), p, callback, radius);
         if (mReadRequested)
-            derived()->update();
+            requestUpdate();
     }
 
     void setContinuousRedraw(bool enabled)
