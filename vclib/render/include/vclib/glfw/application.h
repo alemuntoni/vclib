@@ -15,8 +15,9 @@ namespace vcl::glfw {
 
 class Application;
 
-template<typename DerivedRenderApp>
-class WindowManager;
+namespace detail {
+class GlfwWindow;
+} // namespace detail
 
 class WindowManagerBase
 {
@@ -93,10 +94,9 @@ public:
     static Application* instance();
 
 private:
-    template<typename>
-    friend class WindowManager;
+    friend class detail::GlfwWindow;
 
-    // Only a WindowManager registers and unregisters itself.
+    // Only a GlfwWindow registers and unregisters itself.
     void registerWindow(WindowManagerBase* win);
     void unregisterWindow(WindowManagerBase* win);
 

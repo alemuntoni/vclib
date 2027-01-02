@@ -8,30 +8,20 @@
 #ifndef VCL_GLFW_WINDOW_MANAGER_H
 #define VCL_GLFW_WINDOW_MANAGER_H
 
-#include "detail/window_manager_native.h"
+#include "detail/glfw_window.h"
 #include "input.h"
 
-#ifdef VCLIB_RENDER_BACKEND_OPENGL2
-#include "detail/context_restorer.h"
-#endif
-
-#include <vclib/glfw/application.h>
 #include <vclib/render/concepts/render_app.h>
 #include <vclib/render/window_managers.h>
 #include <vclib/space/core/point.h>
 
-#include <GLFW/glfw3.h>
-
-#include <stdexcept>
 #include <string>
 
 namespace vcl::glfw {
 
 template<typename DerivedRenderApp>
-class WindowManager : public WindowManagerBase
+class WindowManager : public detail::GlfwWindow
 {
-    std::string mTitle;
-
     // double click management
     static constexpr int NO_BUTTON = GLFW_MOUSE_BUTTON_LAST + 1;
 
@@ -42,12 +32,6 @@ class WindowManager : public WindowManagerBase
     double  mLastPressedTime   = 0.0;
     int     mLastPressedButton = NO_BUTTON;
     Point2d mLastPressedPos    = {0, 0};
-
-protected:
-    // the actual GLFW window handle and content scaling factors
-    GLFWwindow* mWindow = nullptr;
-    float       mScaleX = 1.0f; // content scaling
-    float       mScaleY = 1.0f;
 
 public:
     /**
@@ -82,105 +66,15 @@ public:
         const std::string& windowTitle,
         uint               width  = 1024,
         uint               height = 768,
-        ParentType*               = nullptr) : mTitle(windowTitle)
+        ParentType*               = nullptr) :
+            detail::GlfwWindow(windowTitle, width, height)
     {
         static_assert(
             RenderAppConcept<DerivedRenderApp>,
             "The DerivedRenderApp must satisfy the RenderAppConcept.");
-
-        // force Application check
-        auto* glfwApp = Application::instance();
-        if (!glfwApp) {
-            throw std::runtime_error(
-                "A vcl::glfw::Application must be created before any GLFW "
-                "window");
-        }
-
-#if defined(VCLIB_RENDER_BACKEND_BGFX)
-        glfwApp->initBgfxContext();
-        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-#if defined(__APPLE__)
-        glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_TRUE);
-#endif
-#elif defined(VCLIB_RENDER_BACKEND_OPENGL2)
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-#endif
-
-        glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
-
-#ifdef VCLIB_RENDER_BACKEND_OPENGL2
-        mWindow = detail::createContextWindow(
-            width, height, windowTitle.c_str(), glfwApp->openGLShareWindow());
-#else
-        mWindow = glfwCreateWindow(
-            width, height, windowTitle.c_str(), nullptr, nullptr);
-#endif
-        if (!mWindow)
-            throw std::runtime_error("Failed to create the GLFW window");
-
-        // get content scale (e.g. for macOS retina displays)
-        glfwGetWindowContentScale(mWindow, &mScaleX, &mScaleY);
-
-        glfwApp->registerWindow(this);
     }
 
-    virtual ~WindowManager()
-    {
-        if (Application::instance()) {
-            Application::instance()->unregisterWindow(this);
-        }
-        cleanup();
-    }
-
-    const std::string& windowTitle() const { return mTitle; }
-
-    void setWindowTitle(const std::string& title)
-    {
-        mTitle = title;
-        glfwSetWindowTitle(mWindow, mTitle.c_str());
-    }
-
-    uint width() const
-    {
-        int width, height;
-        glfwGetWindowSize(mWindow, &width, &height);
-        return width;
-    }
-
-    uint height() const
-    {
-        int width, height;
-        glfwGetWindowSize(mWindow, &width, &height);
-        return height;
-    }
-
-    void resize(uint width, uint height)
-    {
-        glfwSetWindowSize(mWindow, width, height);
-    }
-
-    void show() { glfwShowWindow(mWindow); }
-
-    void hide() { glfwHideWindow(mWindow); }
-
-    void showMaximized()
-    {
-        glfwMaximizeWindow(mWindow);
-        show();
-    }
-
-    /**
-     * @brief Returns true if the window is minimized (i.e. iconified), false
-     * otherwise.
-     * @return true if the window is minimized, false otherwise.
-     */
-    bool isMinimized() const
-    {
-        return glfwGetWindowAttrib(mWindow, GLFW_ICONIFIED);
-    }
+    ~WindowManager() override = default;
 
     // required by the WindowManagerConcept
     // because when the Canvas draws, then it requires the WindowManger to
@@ -189,32 +83,6 @@ public:
     void update() {}
 
     void setContinuousRedraw(bool enabled) { (void) enabled; }
-
-    Point2f dpiScale() const { return Point2f(mScaleX, mScaleY); }
-
-    void* winId() const { return detail::WindowManagerNative::winId(mWindow); }
-
-    static void* displayId()
-    {
-        return detail::WindowManagerNative::displayId();
-    }
-
-    static vcl::NativeWindowHandleType handleType()
-    {
-        return detail::WindowManagerNative::handleType();
-    }
-
-    // Calls fn with the rendering context of the window current when applicable
-    // (OpenGL), then restores the previous one.
-    void runInRenderContext(auto&& fn)
-    {
-#ifdef VCLIB_RENDER_BACKEND_OPENGL2
-        detail::ContextRestorer restorer;
-        if (mWindow)
-            glfwMakeContextCurrent(mWindow);
-#endif
-        fn();
-    }
 
     // WindowManagerBase interface implementation
     void paint() override
@@ -226,10 +94,6 @@ public:
 #endif
         });
     }
-
-    bool shouldClose() const override { return glfwWindowShouldClose(mWindow); }
-
-    GLFWwindow* glfwWindow() const override { return mWindow; }
 
 private:
     void destroyWindow() override
@@ -297,19 +161,9 @@ public:
         DerivedRenderApp::WM::setModifiers(
             derived(), glfw::fromGLFW((glfw::KeyboardModifiers) mods));
 
-        Point2d pos;
-        glfwGetCursorPos(mWindow, &pos.x(), &pos.y());
-#if defined(__APPLE__)
-        // macOS has coherent coordinates with content scale
-        pos.x() *= dpiScale().x();
-        pos.y() *= dpiScale().y();
-#elif defined(__linux__)
-        // Wayland on Linux requires scaling to match framebuffer dimensions
-        if (handleType() == vcl::NativeWindowHandleType::WAYLAND) {
-            pos.x() *= dpiScale().x();
-            pos.y() *= dpiScale().y();
-        }
-#endif
+        double rawX = 0.0, rawY = 0.0;
+        glfwGetCursorPos(mWindow, &rawX, &rawY);
+        const Point2d pos = toPhysicalCursorPos(rawX, rawY);
 
         if (action == GLFW_PRESS) {
             // handle double click
@@ -339,18 +193,8 @@ public:
 
     void onGlfwCursorPos(double xpos, double ypos) override
     {
-#if defined(__APPLE__)
-        // macOS has coherent coordinates with content scale
-        xpos *= dpiScale().x();
-        ypos *= dpiScale().y();
-#elif defined(__linux__)
-        // Wayland on Linux requires scaling to match framebuffer dimensions
-        if (handleType() == vcl::NativeWindowHandleType::WAYLAND) {
-            xpos *= dpiScale().x();
-            ypos *= dpiScale().y();
-        }
-#endif
-        DerivedRenderApp::WM::mouseMove(derived(), xpos, ypos);
+        const Point2d pos = toPhysicalCursorPos(xpos, ypos);
+        DerivedRenderApp::WM::mouseMove(derived(), pos.x(), pos.y());
     }
 
     void onGlfwScroll(double xoffset, double yoffset) override
@@ -364,18 +208,6 @@ public:
     }
 
 private:
-    void cleanup()
-    {
-        if (mWindow) {
-#ifdef VCLIB_RENDER_BACKEND_OPENGL2
-            detail::destroyContextWindow(mWindow);
-#else
-            glfwDestroyWindow(mWindow);
-#endif
-            mWindow = nullptr;
-        }
-    }
-
     auto* derived() { return static_cast<DerivedRenderApp*>(this); }
 
     const auto* derived() const

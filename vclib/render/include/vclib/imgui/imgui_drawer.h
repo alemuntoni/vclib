@@ -22,9 +22,7 @@
 
 // Include the event backend imgui implementations
 #ifdef VCLIB_WITH_GLFW
-#include <imgui/backends/imgui_impl_glfw.h>
-
-#include <GLFW/glfw3.h>
+#include <vclib/imgui/detail/glfw_imgui_backend.h>
 #endif
 #ifdef VCLIB_WITH_QT
 #include <vclib/qt_imgui/imgui_impl_qt.h>
@@ -108,19 +106,13 @@ public:
 #ifdef VCLIB_WITH_GLFW
         if constexpr (DRA::WINDOW_MANAGER_ID == WindowManagerId::GLFW_WINDOW) {
             GLFWwindow* mWindow = derived()->glfwWindow();
-            // the positions of the mouse arrive through onMouseMove(), that
-            // converts them: ImGui must not install its own callback
-            GLFWcursorposfun cursorPosCallback =
-                glfwSetCursorPosCallback(mWindow, nullptr);
             // setup platform/RenderApp backends (GLFW and ImGui)
+            detail::initGlfwImGui(mWindow);
 #ifdef VCLIB_RENDER_BACKEND_OPENGL2
-            ImGui_ImplGlfw_InitForOpenGL(mWindow, true);
             ImGui_ImplOpenGL2_Init();
 #elif defined(VCLIB_RENDER_BACKEND_BGFX)
-            ImGui_ImplGlfw_InitForOther(mWindow, true);
             ImGui_ImplBgfx_Init();
 #endif // VCLIB_RENDER_BACKEND_*
-            glfwSetCursorPosCallback(mWindow, cursorPosCallback);
         }
 #endif // VCLIB_WITH_GLFW
 #ifdef VCLIB_WITH_QT
@@ -149,7 +141,7 @@ public:
 #endif // VCLIB_RENDER_BACKEND_*
 #ifdef VCLIB_WITH_GLFW
         if constexpr (DRA::WINDOW_MANAGER_ID == WindowManagerId::GLFW_WINDOW) {
-            ImGui_ImplGlfw_Shutdown();
+            detail::shutdownGlfwImGui();
         }
 #endif // VCLIB_WITH_GLFW
 #ifdef VCLIB_WITH_QT
@@ -187,7 +179,7 @@ public:
 #endif // VCLIB_RENDER_BACKEND_*
 #ifdef VCLIB_WITH_GLFW
         if constexpr (DRA::WINDOW_MANAGER_ID == WindowManagerId::GLFW_WINDOW) {
-            newGlfwFrame();
+            detail::newGlfwImGuiFrame(derived()->glfwWindow());
         }
 #endif // VCLIB_WITH_GLFW
 #ifdef VCLIB_WITH_QT
@@ -237,12 +229,7 @@ public:
     {
 #ifdef VCLIB_WITH_GLFW
         if constexpr (DRA::WINDOW_MANAGER_ID == WindowManagerId::GLFW_WINDOW) {
-            // from the pixels of the canvas to the logical ones of ImGui
-            ImGui::SetCurrentContext(mContext);
-            ImGuiIO& io = ImGui::GetIO();
-            io.AddMousePosEvent(
-                float(x) / io.DisplayFramebufferScale.x,
-                float(y) / io.DisplayFramebufferScale.y);
+            detail::forwardGlfwCursorPosToImGui(mContext, x, y);
         }
 #endif // VCLIB_WITH_GLFW
         return wantCapture();
@@ -293,41 +280,6 @@ private:
         const auto& io = ImGui::GetIO();
         return mouse ? io.WantCaptureMouse : io.WantCaptureKeyboard;
     }
-
-#ifdef VCLIB_WITH_GLFW
-    // Starts the frame of the GLFW backend, that on Windows and X11 uses
-    // physical pixels: moves the scale from the size of the window to the one
-    // of the framebuffer. On the other platforms the scale given by ImGui is 1.
-    void newGlfwFrame()
-    {
-        GLFWwindow* window = derived()->glfwWindow();
-        float       scale  = ImGui_ImplGlfw_GetContentScaleForWindow(window);
-        if (scale <= 0.0f) // some virtual monitors
-            scale = 1.0f;
-
-        ImGuiIO& io = ImGui::GetIO();
-        // the backend moves the mouse to this position, when ImGui asks for it
-        const ImVec2 mousePos = io.MousePos;
-        if (io.WantSetMousePos)
-            io.MousePos = ImVec2(mousePos.x * scale, mousePos.y * scale);
-        ImGui_ImplGlfw_NewFrame();
-        io.MousePos = mousePos;
-
-        io.DisplaySize.x /= scale;
-        io.DisplaySize.y /= scale;
-        io.DisplayFramebufferScale.x *= scale;
-        io.DisplayFramebufferScale.y *= scale;
-
-        // When the mouse didn't enter a focused window, ImGui reads its
-        // position by itself, in physical pixels: the last one given counts.
-        if (glfwGetWindowAttrib(window, GLFW_FOCUSED)) {
-            double x = 0.0;
-            double y = 0.0;
-            glfwGetCursorPos(window, &x, &y);
-            io.AddMousePosEvent(float(x) / scale, float(y) / scale);
-        }
-    }
-#endif // VCLIB_WITH_GLFW
 };
 
 } // namespace vcl::imgui
