@@ -35,6 +35,10 @@ if(TARGET vclib-3rd-bgfx)
     endif()
 endif()
 
+if(TARGET vclib-3rd-imgui)
+    add_subdirectory(021-imgui-panel-manager)
+endif()
+
 if(TARGET vclib-3rd-glfw AND TARGET vclib-3rd-imgui)
     add_subdirectory(020-glfw-imgui-dpi)
 endif()
