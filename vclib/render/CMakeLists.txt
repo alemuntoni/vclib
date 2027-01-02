@@ -1,5 +1,5 @@
 # VCLib - Visual Computing Library
-# Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+# Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 #
 # This Source Code Form is subject to the terms of the Mozilla Public License,
 # v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -95,22 +95,6 @@ if(TARGET vclib-3rd-glfw)
 
     file(GLOB_RECURSE SOURCES_GLFW CONFIGURE_DEPENDS "src/vclib/glfw/*.cpp")
     list(APPEND SOURCES ${SOURCES_GLFW})
-
-    if(TARGET vclib-3rd-imgui)
-        file(
-            GLOB_RECURSE HEADERS_GLFW_IMGUI
-            CONFIGURE_DEPENDS
-            "include/vclib/glfw_imgui/*.h"
-        )
-        list(APPEND HEADERS ${HEADERS_GLFW_IMGUI})
-
-        file(
-            GLOB_RECURSE SOURCES_GLFW_IMGUI
-            CONFIGURE_DEPENDS
-            "src/vclib/glfw_imgui/*.cpp"
-        )
-        list(APPEND SOURCES ${SOURCES_GLFW_IMGUI})
-    endif()
 endif()
 
 if(TARGET vclib-3rd-imgui)

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -107,11 +107,17 @@ bimg::ImageContainer* Panorama::loadImage(
         return nullptr;
     }
 
-    // copy the data in the final container reading its characteristics
-    using enum bimg::TextureFormat::Enum;
+    // The equirectangular images are only sampled, so they keep their format
+    // (Count): converting them is slow. The cubemaps must be RGBA32F, the
+    // format used by the compute shader that writes their mips.
+    const bool equirect = format == HDR || format == EXR;
 
-    bimg::ImageContainer* output =
-        bimg::imageParse(&bxAllocator, inputData, inputSize, RGBA32F, &err);
+    const bimg::TextureFormat::Enum textureFormat =
+        equirect ? bimg::TextureFormat::Count : bimg::TextureFormat::RGBA32F;
+
+    // copy the data in the final container reading its characteristics
+    bimg::ImageContainer* output = bimg::imageParse(
+        &bxAllocator, inputData, inputSize, textureFormat, &err);
 
     bx::free(&bxAllocator, inputData);
 
@@ -119,7 +125,7 @@ bimg::ImageContainer* Panorama::loadImage(
         return nullptr;
     }
 
-    if (!err.isOk() || (!output->m_cubeMap && format != HDR && format != EXR)) {
+    if (!err.isOk() || (!output->m_cubeMap && !equirect)) {
         // file is neither a cubemap nor an equirectangular map
         bimg::imageFree(output);
         return nullptr;

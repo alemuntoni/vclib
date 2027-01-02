@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -76,6 +76,10 @@ public:
     void setDrawableObjectVector(
         const std::shared_ptr<vcl::DrawableObjectVector>& v);
 
+    /**
+     * @brief Returns the index of the object selected in the list, `UINT_NULL`
+     * if there is none.
+     */
     uint selectedDrawableObject() const;
 
     void update(); // todo: rename this to refresh
@@ -90,9 +94,6 @@ signals:
 
 protected:
     bool eventFilter(QObject* obj, QEvent* event) override;
-
-private:
-    void updateDrawableVectorTree();
 
 private slots:
     void itemSelectionChanged();

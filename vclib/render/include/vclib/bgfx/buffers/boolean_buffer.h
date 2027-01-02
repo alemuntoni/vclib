@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -8,7 +8,7 @@
 #ifndef VCL_BGFX_BUFFERS_BOOLEAN_BUFFER_H
 #define VCL_BGFX_BUFFERS_BOOLEAN_BUFFER_H
 
-#include <vclib/bgfx/buffers/index_buffer.h>
+#include <vclib/bgfx/buffers/raw_buffer.h>
 #include <vclib/bgfx/context.h>
 #include <vclib/bgfx/read_from_gpu_buffer.h>
 
@@ -28,7 +28,7 @@ namespace vcl {
  */
 class BooleanBuffer
 {
-    IndexBuffer               mGpuBuffer;
+    RawBuffer                 mGpuBuffer;
     vcl::BitVector<true>      mBackup;
     detail::ReadFromGPUBuffer mReadbackHandler;
 
@@ -128,7 +128,6 @@ public:
             }
         }
 
-        mGpuBuffer.destroy();
         mGpuBuffer.create(
             buffer,
             elementCount,

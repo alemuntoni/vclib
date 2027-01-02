@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -473,7 +473,7 @@ private:
     }
 
     /**
-     * @brief Converts a window-space box (top-left origin, in pixels) to NDC
+     * @brief Converts a box in pixels of the canvas (top-left origin) to NDC
      * space ([-1, 1] x [-1, 1], bottom-left origin).
      */
     Box2d windowBoxToNDC(const Box2d& box) const

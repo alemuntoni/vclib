@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -76,16 +76,18 @@ void loadGltf(
     const LoadSettings&          settings = LoadSettings(),
     LogType&                     log      = nullLogger)
 {
-    using ScalarType = ScalarType<MeshType>;
-
-    using Matrix44m = std::conditional_t<
-        HasTransformMatrix<MeshType>,
-        typename MeshType::TransformMatrixType,
-        Matrix44<ScalarType>>;
-
     uint nMeshes = gltfMeshCount(asset);
 
-    Matrix44m identityMatrix = Matrix44m::Identity();
+    const auto identityMatrix = [] {
+        if constexpr (HasTransformMatrix<MeshType>) {
+            using M = typename MeshType::TransformMatrixType;
+            return M(M::Identity());
+        }
+        else {
+            using M = Matrix44<ScalarType<MeshType>>;
+            return M(M::Identity());
+        }
+    }();
 
     meshes.resize(nMeshes);
     infos.resize(nMeshes);

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -128,7 +128,7 @@ public:
         setViewTransform(viewId);
 
         DirectionalLightUniforms::setLight(Base::light());
-        DirectionalLightUniforms::bind();
+        DirectionalLightUniforms::bindToView(viewId);
 
         ViewerDrawerUniforms::setExposure(Base::viewerSettings().exposure);
         ViewerDrawerUniforms::setToneMapping(
@@ -138,7 +138,7 @@ public:
         ViewerDrawerUniforms::setImageBasedLighting(
             settings.imageBasedLighting && mEnvironment &&
             mEnvironment->canDraw());
-        ViewerDrawerUniforms::bind();
+        ViewerDrawerUniforms::bindToView(viewId);
 
         // background will be drawn only if settings allow it
         if (mEnvironment)

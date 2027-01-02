@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -115,7 +115,6 @@ MeshViewer::MeshViewer(QWidget* parent, const std::string& settingsFilePath) :
         this,
         [this](const ViewerSettings& settings) {
             mUI->viewer->setViewerSettings(settings);
-            mUI->viewer->update();
         });
 
     mViewerSettingsDockWidget = new QDockWidget("Viewer Settings", this);
@@ -288,7 +287,7 @@ MeshViewer::~MeshViewer()
 
 uint MeshViewer::selectedDrawableObject() const
 {
-    return mUI->drawVectorTree->selectedDrawableObject();
+    return viewer().drawableObjectVector().selectedObjectId();
 }
 
 std::shared_ptr<vcl::DrawableObject> MeshViewer::drawableObject(uint i)
@@ -390,13 +389,11 @@ bool MeshViewer::isRightAreaVisible() const
 void MeshViewer::fitScene()
 {
     mUI->viewer->fitScene();
-    mUI->viewer->update();
 }
 
 void MeshViewer::fitView()
 {
     mUI->viewer->fitView();
-    mUI->viewer->update();
 }
 
 void MeshViewer::updateGUI()
@@ -412,7 +409,7 @@ void MeshViewer::updateGUI()
 
     mUI->drawVectorTree->update();
 
-    uint selected = mUI->drawVectorTree->selectedDrawableObject();
+    uint selected = selectedDrawableObject();
 
     if (selected != UINT_NULL) {
         auto m = std::dynamic_pointer_cast<AbstractDrawableMesh>(
@@ -504,7 +501,7 @@ void MeshViewer::setupSettingsButton()
 void MeshViewer::visibilityDrawableObjectChanged()
 {
     // get the selected drawable object
-    uint i = mUI->drawVectorTree->selectedDrawableObject();
+    uint i = selectedDrawableObject();
     if (i != UINT_NULL) {
         auto m = std::dynamic_pointer_cast<AbstractDrawableMesh>(
             mDrawableObjectVector->at(i));
@@ -529,7 +526,6 @@ void MeshViewer::selectedDrawableObjectChanged(uint i)
 {
     // take the newly selected DrawableObject and check whether it is a
     // AbstractDrawableMesh
-    mDrawableObjectVector->setSelectedObjectId(i);
     auto m = std::dynamic_pointer_cast<AbstractDrawableMesh>(
         mDrawableObjectVector->at(i));
     if (m) {
@@ -560,7 +556,7 @@ void MeshViewer::selectedDrawableObjectChanged(uint i)
 void MeshViewer::meshRenderSettingsUpdated()
 {
     // The user changed the RenderSettings of the ith object.
-    uint i = mUI->drawVectorTree->selectedDrawableObject();
+    uint i = selectedDrawableObject();
     if (i != UINT_NULL && mDrawableObjectVector->size() > 0) {
         // The selected object must always be a AbstractDrawableMesh, because
         // the RenderSettingsFrame (which called this member function) is
@@ -588,7 +584,7 @@ void MeshViewer::meshRenderSettingsUpdated()
 void MeshViewer::applyToAllToggled(bool checked)
 {
     if (!checked) {
-        uint i = mUI->drawVectorTree->selectedDrawableObject();
+        uint i = selectedDrawableObject();
         if (i != UINT_NULL && mDrawableObjectVector->size() > 0) {
             auto m = std::dynamic_pointer_cast<AbstractDrawableMesh>(
                 mDrawableObjectVector->at(i));
@@ -613,7 +609,6 @@ void MeshViewer::renderModeChanged()
         sts.renderMode = RenderMode::PBR;
     }
     setViewerSettings(sts);
-    mUI->viewer->update();
 }
 
 /**
@@ -660,7 +655,6 @@ void MeshViewer::loadCameraView()
         try {
             vcl::Camera<float> c = vcl::loadCamera<>(fileName.toStdString());
             viewer().setCamera(c);
-            viewer().update();
         }
         catch (const std::exception& e) {
             QMessageBox::warning(this, tr("Error loading camera"), e.what());

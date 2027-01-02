@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -18,7 +18,8 @@ namespace vcl {
  * shader uniforms related to a viewer drawer.
  *
  * It provides a static interface to set the uniform data based on the
- * current viewer settings and to bind the uniforms to the shader programs.
+ * current viewer settings and to bind the uniforms to a view, for all its draw
+ * calls.
  */
 class ViewerDrawerUniforms
 {
@@ -28,12 +29,14 @@ class ViewerDrawerUniforms
         1.0,                             // exposure
         std::bit_cast<float>(ACES_HILL), // tone mapping
         0.0,                             // specular mip levels
-        0.0                              // unused
+        0.0                              // image based lighting (0 or 1)
     };
 
     static inline StaticUniform sDataUniform {
         "u_viewerSettingsPack",
-        bgfx::UniformType::Vec4};
+        bgfx::UniformType::Vec4,
+        1,
+        bgfx::UniformFreq::View};
 
 public:
     ViewerDrawerUniforms() = delete;
@@ -55,7 +58,10 @@ public:
         sData[3] = std::bit_cast<float>(uint(ibl ? 1 : 0));
     }
 
-    static void bind() { sDataUniform.bind(sData.data()); }
+    static void bindToView(bgfx::ViewId viewId)
+    {
+        sDataUniform.bindToView(viewId, sData.data());
+    }
 };
 
 } // namespace vcl

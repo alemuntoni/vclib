@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -387,9 +387,10 @@ private:
                 const auto chunk = mMRD.triangleChunk(i);
                 bindMaterial(mMRD.materialIndex(mMRS, i));
                 drawTriangles(
-                    chunk.startIndex, chunk.indexCount, nothing, [&](uint vid) {
-                        glTexCoord2fv(texCoords + vid * 2);
-                    });
+                    chunk.firstTriangle,
+                    chunk.triangleCount,
+                    nothing,
+                    [&](uint vid) { glTexCoord2fv(texCoords + vid * 2); });
             }
             glBindTexture(GL_TEXTURE_2D, 0);
             glDisable(GL_TEXTURE_2D);
@@ -553,8 +554,8 @@ private:
     }
 
     // Binds the texture of a material. As in bgfx, a material without a texture
-    // is drawn with its base color, and the triangles without a material (or
-    // with a material added after the last update) in white.
+    // is drawn with its base color, and the triangles without a material in
+    // white.
     void bindMaterial(uint materialId) const
     {
         uint  texture = 0;

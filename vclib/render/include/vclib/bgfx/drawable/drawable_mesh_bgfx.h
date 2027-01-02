@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -219,8 +219,14 @@ public:
         if (mMRS.isSurface(MRI::Surface::VISIBLE)) {
             const DrawableEnvironment* env = settings.environment;
 
-            bool iblEnabled =
-                settings.imageBasedLighting && env != nullptr && env->canDraw();
+            const bool pbr = settings.renderMode == RenderMode::PBR;
+
+            const bool iblEnabled = pbr && settings.imageBasedLighting &&
+                                    env != nullptr && env->canDraw();
+
+            // the BRDF table of the environment needs one of the 2D stages
+            const uint maxTextures =
+                VCL_MRB_MAX_TEXTURES - (iblEnabled ? 1 : 0);
 
             for (uint i = 0; i < mMRB.triangleChunksNumber(); ++i) {
                 // Bind textures before vertex buffers!!
@@ -229,17 +235,19 @@ public:
                 DrawableMeshUniforms::resetTextureStages();
                 // tStage is the first stage from which we can bind new 2D
                 // textures
-                uint tStage = mMRB.bindTextures(mMRS, i, *this);
-                if (settings.renderMode == RenderMode::PBR && iblEnabled) {
+                uint tStage = mMRB.bindTextures(mMRS, i, *this, maxTextures);
+                if (iblEnabled) {
                     using enum DrawableEnvironment::TextureType;
                     env->bindTexture(BRDF_LUT, tStage);
 
                     DrawableMeshUniforms::setTextureStage(
                         DrawableMeshUniforms::TextureType::BRDF_LUT, tStage);
+                    ++tStage;
 
                     env->bindTexture(IRRADIANCE, VCL_MRB_CUBEMAP0);
                     env->bindTexture(SPECULAR, VCL_MRB_CUBEMAP1);
                 }
+                mMRB.bindEmptyTextures(tStage, pbr && !iblEnabled);
 
                 /* BUFFERS */
                 mMRB.bindVertexBuffers(mMRS);
@@ -248,7 +256,7 @@ public:
 
                 /* UNIFORMS */
                 DrawableMeshUniforms::setFirstChunkIndex(
-                    mMRB.triangleChunk(i).startIndex);
+                    mMRB.triangleChunk(i).firstTriangle);
                 uint64_t materialState = updateAndBindMaterialUniforms(i);
 
                 bindUniforms();

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -12,14 +12,14 @@
 #include <vclib/bgfx/static_uniform.h>
 #include <vclib/space/core/color.h>
 
-namespace vcl {
+namespace vcl::detail {
 
 /**
  * @brief The ShapeUniforms class is responsible for managing the shader
  * uniforms related to basic shapes.
  *
  * It provides an interface to set the uniform data based on the current shape
- * data and to bind the uniforms to the shader programs.
+ * data and to bind the uniforms to the next draw call.
  */
 class ShapeUniforms
 {
@@ -53,6 +53,6 @@ public:
     }
 };
 
-} // namespace vcl
+} // namespace vcl::detail
 
 #endif // VCL_BGFX_SHAPES_UNIFORMS_SHAPE_UNIFORMS_H

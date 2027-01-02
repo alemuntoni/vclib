@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -11,10 +11,10 @@
 #include <vclib/bgfx/shaders_common.sh>
 #include <vclib/bgfx/drawable/pbr_common.sh>
 
-uniform vec4 u_environmentSettingsPack;
+uniform vec4 u_environmentGenerationPack;
 
-#define u_roughness u_environmentSettingsPack.x
-#define u_cubeSideResolution u_environmentSettingsPack.y
+#define u_roughness u_environmentGenerationPack.x
+#define u_cubeSideResolution u_environmentGenerationPack.y
 
 /**
  * @brief Computes the solid angle covered by the rectangle starting from (0,0) to some given (u,v) projected onto a unit sphere.

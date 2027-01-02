@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -15,6 +15,7 @@
 #include <imgui/imgui.h>
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace vcl::imgui {
@@ -54,7 +55,7 @@ public:
      * @brief Draws the toolbar inside the current ImGui window.
      *
      * @tparam ViewerAppT A viewer type exposing axis, trackball and editor
-     * event toggles (e.g. a `RenderApp` with `ViewerDrawer`).
+     * event toggles (e.g. a viewer drawer).
      * @param[in,out] viewer: Target viewer whose visibility/editor flags are
      * toggled.
      * @param[in] horizontal: true to lay out the controls in a row, false in a

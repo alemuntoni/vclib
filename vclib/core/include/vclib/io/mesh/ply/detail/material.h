@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -10,10 +10,13 @@
 
 #include "header.h"
 
+#include <vclib/io/image/save.h>
 #include <vclib/io/read.h>
 #include <vclib/io/write.h>
 
 #include <vclib/mesh.h>
+
+#include <map>
 
 namespace vcl::detail {
 
@@ -148,11 +151,14 @@ inline void readPlyMaterialBin(
     }
 }
 
-template<MeshConcept MeshType>
+template<MeshConcept MeshType, LoggerConcept LogType = NullLogger>
 void writePlyMaterials(
-    std::ostream&    file,
-    const PlyHeader& header,
-    const MeshType&  mesh)
+    std::ostream&                             file,
+    const PlyHeader&                          header,
+    const MeshType&                           mesh,
+    bool                                      saveTextureImages = false,
+    const std::map<std::string, std::string>& savedTexturePaths = {},
+    LogType&                                  log               = nullLogger)
 {
     FileType format;
     if (header.format() == ply::ASCII) {
@@ -169,8 +175,11 @@ void writePlyMaterials(
 
             // lambda to write texture path
             auto writeTexturePath = [&](Material::TextureType textureType) {
-                const std::string& path =
-                    mat.textureDescriptor(textureType).path();
+                const std::string path = resolveTexturePathForExport(
+                    mat.textureDescriptor(textureType),
+                    saveTextureImages,
+                    savedTexturePaths,
+                    log);
                 io::writeProperty(file, path.size(), p.listSizeType, format);
                 for (const char& c : path) {
                     io::writeProperty(file, c, p.type, format);

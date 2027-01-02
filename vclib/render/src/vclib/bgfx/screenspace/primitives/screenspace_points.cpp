@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -11,12 +11,14 @@
 #include <vclib/bgfx/programs/vert_frag_loader.h>
 #include <vclib/bgfx/screenspace/primitives/uniforms/screenspace_points_uniforms.h>
 
+#include <stdexcept>
+
 namespace vcl {
 
 ScreenSpacePoints::ScreenSpacePoints(
-    uint                           vertexCount,
-    OwnedOrRefBuffer<VertexBuffer> verts,
-    OwnedOrRefBuffer<VertexBuffer> vertColors)
+    uint                vertexCount,
+    OwnedOrRefRawBuffer verts,
+    OwnedOrRefRawBuffer vertColors)
 {
     setVertices(vertexCount, std::move(verts));
     if (vertColors.isValid()) {
@@ -24,9 +26,7 @@ ScreenSpacePoints::ScreenSpacePoints(
     }
 }
 
-void ScreenSpacePoints::setVertices(
-    uint                           vertexCount,
-    OwnedOrRefBuffer<VertexBuffer> verts)
+void ScreenSpacePoints::setVertices(uint vertexCount, OwnedOrRefRawBuffer verts)
 {
     mVerPosCount           = vertexCount;
     mVertexPositions       = std::move(verts);
@@ -34,8 +34,8 @@ void ScreenSpacePoints::setVertices(
 }
 
 void ScreenSpacePoints::setVertexColors(
-    uint                           vColsCount,
-    OwnedOrRefBuffer<VertexBuffer> vertColors)
+    uint                vColsCount,
+    OwnedOrRefRawBuffer vertColors)
 {
     mVerColCount           = vColsCount;
     mVertexColors          = std::move(vertColors);
@@ -61,17 +61,15 @@ void ScreenSpacePoints::draw(bgfx::ViewId viewId) const
 
     checkAndUpdateProgram();
 
-    ScreenSpacePointsUniforms::setWidth(mWidth);
-    ScreenSpacePointsUniforms::setGeneralColor(mGeneralColor);
+    detail::ScreenSpacePointsUniforms::setWidth(mWidth);
+    detail::ScreenSpacePointsUniforms::setGeneralColor(mGeneralColor);
 
     // Bind the points buffer as a compute buffer (SSBO) for vertex shader
     // access
-    mVertexPositions.get().bindCompute(
-        POINTS_POSITIONS_STAGE, bgfx::Access::Read);
+    mVertexPositions.bindCompute(POINTS_POSITIONS_STAGE, bgfx::Access::Read);
 
-    if (mVertexColors.isValid()) {
-        mVertexColors.get().bindCompute(
-            POINTS_COLORS_STAGE, bgfx::Access::Read);
+    if (hasColors()) {
+        mVertexColors.bindCompute(POINTS_COLORS_STAGE, bgfx::Access::Read);
     }
 
     // Set the number of vertices to generate procedurally
@@ -82,7 +80,7 @@ void ScreenSpacePoints::draw(bgfx::ViewId viewId) const
         0 | BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A |
         BGFX_STATE_DEPTH_TEST_ALWAYS | BGFX_STATE_BLEND_ALPHA);
 
-    ScreenSpacePointsUniforms::bind();
+    detail::ScreenSpacePointsUniforms::bind();
     bgfx::submit(viewId, mProgram);
 }
 
@@ -99,11 +97,14 @@ void ScreenSpacePoints::checkAndUpdateProgram() const
         return;
     }
 
+    detail::checkComputeReadable(
+        mVertexPositions, "ScreenSpacePoints", "Vertex positions");
+
     if (mColorSetting == ColorSetting::PER_VERTEX) {
-        if (!mVertexColors.isValid()) {
+        if (!hasColors()) {
             throw std::runtime_error(
                 "ScreenSpacePoints: PER_VERTEX color setting requires a valid "
-                "vertex color buffer.");
+                "compute-readable vertex color buffer.");
         }
         if (mVerColCount != mVerPosCount) {
             throw std::runtime_error(

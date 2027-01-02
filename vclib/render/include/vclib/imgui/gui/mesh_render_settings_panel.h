@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -545,7 +545,7 @@ private:
             [&] { return settings.wireframeWidth(); },
             [&](float v) { settings.setWireframeWidth(v); },
             1.0f,
-            32.0f);
+            10.0f);
 
         ImGui::EndDisabled();
     }
@@ -662,7 +662,7 @@ private:
             [&] { return settings.edgesWidth(); },
             [&](float v) { settings.setEdgesWidth(v); },
             1.0f,
-            32.0f);
+            10.0f);
 
         ImGui::EndDisabled();
     }

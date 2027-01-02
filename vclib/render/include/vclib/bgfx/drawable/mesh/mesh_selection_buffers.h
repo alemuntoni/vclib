@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -241,15 +241,15 @@ public:
      * positions buffer is required.
      *
      * @param[in] params: Selection parameters (box, mode, view id, …).
-     * @param[in] model: Mesh model matrix (used to build modelViewProj in
-     * shader).
+     * @param[in] model: Mesh model matrix (used to compute the
+     * modelViewProj given to the shader).
      * @param[in] vertPosBuf: Vertex positions buffer (only used for
      * box-based selection).
      */
     bool vertexSelection(
         const SelectionParameters& params,
         const Matrix44f&           model,
-        const VertexBuffer&        vertPosBuf)
+        const ComputeBuffer&       vertPosBuf)
     {
         using enum SelectionDragAction;
 
@@ -272,8 +272,8 @@ public:
      * positions and triangle index buffers are required.
      *
      * @param[in] params: Selection parameters (box, mode, view id, …).
-     * @param[in] model: Mesh model matrix (used to build modelViewProj in
-     * shader).
+     * @param[in] model: Mesh model matrix (used to compute the
+     * modelViewProj given to the shader).
      * @param[in] vertPosBuf: Vertex positions buffer (only used for
      * box-based selection).
      * @param[in] triIdxBuf: Triangle index buffer (only used for
@@ -283,8 +283,8 @@ public:
     bool faceSelection(
         const SelectionParameters&    params,
         const Matrix44f&              model,
-        const VertexBuffer&           vertPosBuf,
-        const IndexBuffer&            triIdxBuf,
+        const ComputeBuffer&          vertPosBuf,
+        const ComputeBuffer&          triIdxBuf,
         const MeshPolyMappingBuffers& polyMapping)
     {
         using enum SelectionDragAction;
@@ -351,19 +351,19 @@ public:
         uint64_t state = 0 | BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A |
                          BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LEQUAL;
         bgfx::setState(state);
-        SelectionUniforms::setMeshIdForSelection(params.meshId);
-        SelectionUniforms::setSelectionWorkgroupSize(workGroupSize);
-        SelectionUniforms::bind();
+        detail::SelectionUniforms::setMeshIdForSelection(params.meshId);
+        detail::SelectionUniforms::setSelectionWorkgroupSize(workGroupSize);
+        detail::SelectionUniforms::bind();
         vertPosBuf.bind(0);
         triIdxBuf.bind();
         bgfx::setTransform(model.data());
         bgfx::submit(params.pass1ViewId, passProgram);
 
-        SelectionUniforms::setSelectionAction(
+        detail::SelectionUniforms::setSelectionAction(
             std::get<SelectionDragAction>(params.mode.action));
-        SelectionUniforms::setMeshIdForSelection(params.meshId);
-        SelectionUniforms::setSelectionWorkgroupSize(workGroupSize);
-        SelectionUniforms::bind();
+        detail::SelectionUniforms::setMeshIdForSelection(params.meshId);
+        detail::SelectionUniforms::setSelectionWorkgroupSize(workGroupSize);
+        detail::SelectionUniforms::bind();
         bgfx::setImage(
             0,
             params.primIdTex,
@@ -381,7 +381,6 @@ public:
         polyMapping.bindTriToPolyBuffer();
         polyMapping.bindPolyToTriBeginBuffer();
         polyMapping.bindPolyToTriCountBuffer();
-        bgfx::setTransform(model.data());
         bgfx::dispatch(
             params.pass2ViewId,
             computeProg,
@@ -595,14 +594,14 @@ private:
      * Returns false if the selection box is not yet fully defined.
      *
      * @param[in] params: Selection parameters (box, mode, view id, …).
-     * @param[in] model: Mesh model matrix (used to build modelViewProj in
-     * shader).
+     * @param[in] model: Mesh model matrix (used to compute the
+     * modelViewProj given to the shader).
      * @param[in] vertPosBuf: Vertex positions buffer (read-only in the shader).
      */
     bool vertexSelectionNonAtomic(
         const SelectionParameters& params,
         const Matrix44f&           model,
-        const VertexBuffer&        vertPosBuf)
+        const ComputeBuffer&       vertPosBuf)
     {
         if (params.box.isNull()) {
             return false;
@@ -612,19 +611,20 @@ private:
         if (params.mode.isAction(SelectionDragAction::REGULAR)) {
             clearVertexSelection(params.drawViewId);
         }
-        SelectionUniforms::setSelectionAction(
+        detail::SelectionUniforms::setSelectionAction(
             std::get<SelectionDragAction>(params.mode.action));
 
         bgfx::ProgramHandle prog = getComputeProgramFromSelectionMode(
             Context::instance().programManager(), params.mode);
 
-        SelectionUniforms::setSelectionBox(params.box);
-        SelectionUniforms::setModelViewProj(params.viewProjMatrix * model);
-        SelectionUniforms::setSelectionWorkgroupSize(
+        detail::SelectionUniforms::setSelectionBox(params.box);
+        detail::SelectionUniforms::setModelViewProj(
+            params.viewProjMatrix * model);
+        detail::SelectionUniforms::setSelectionWorkgroupSize(
             mVertexSelectionWorkgroupSize);
-        SelectionUniforms::setNumPrimitivesForSelection(
+        detail::SelectionUniforms::setNumPrimitivesForSelection(
             mVertexSelection.size());
-        SelectionUniforms::bind();
+        detail::SelectionUniforms::bind();
         mVertexSelection.bind(4, bgfx::Access::ReadWrite);
         vertPosBuf.bindCompute(0, bgfx::Access::Read);
         dispatchVertexSelection(params.drawViewId, prog);
@@ -640,11 +640,11 @@ private:
     {
         bgfx::ProgramHandle prog = getComputeProgramFromSelectionMode(
             Context::instance().programManager(), params.mode);
-        SelectionUniforms::setSelectionWorkgroupSize(
+        detail::SelectionUniforms::setSelectionWorkgroupSize(
             mVertexSelectionAtomicWorkgroupSize);
-        SelectionUniforms::setNumPrimitivesForSelection(
+        detail::SelectionUniforms::setNumPrimitivesForSelection(
             mVertexSelection.bufferSize());
-        SelectionUniforms::bind();
+        detail::SelectionUniforms::bind();
         mVertexSelection.bind(4, bgfx::Access::ReadWrite);
         dispatchAtomicSelection(
             params.drawViewId, prog, mVertexSelectionAtomicWorkgroupSize);
@@ -657,8 +657,8 @@ private:
      * Returns false if the selection box is not yet fully defined.
      *
      * @param[in] params: Selection parameters.
-     * @param[in] model: Mesh model matrix (used to build modelViewProj in
-     * shader).
+     * @param[in] model: Mesh model matrix (used to compute the
+     * modelViewProj given to the shader).
      * @param[in] vertPosBuf: Vertex positions buffer.
      * @param[in] triIdxBuf: Triangle index buffer.
      * @param[in] polyMapping: Polygon mapping buffers.
@@ -666,8 +666,8 @@ private:
     bool faceSelectionNonAtomic(
         const SelectionParameters&    params,
         const Matrix44f&              model,
-        const VertexBuffer&           vertPosBuf,
-        const IndexBuffer&            triIdxBuf,
+        const ComputeBuffer&          vertPosBuf,
+        const ComputeBuffer&          triIdxBuf,
         const MeshPolyMappingBuffers& polyMapping)
     {
         if (params.box.isNull()) {
@@ -679,22 +679,24 @@ private:
             clearFaceSelection(params.drawViewId);
         }
 
-        SelectionUniforms::setSelectionAction(
+        detail::SelectionUniforms::setSelectionAction(
             std::get<SelectionDragAction>(params.mode.action));
 
         bgfx::ProgramHandle prog = getComputeProgramFromSelectionMode(
             Context::instance().programManager(), params.mode);
 
-        SelectionUniforms::setSelectionBox(params.box);
-        SelectionUniforms::setModelViewProj(params.viewProjMatrix * model);
-        SelectionUniforms::setSelectionWorkgroupSize(
+        detail::SelectionUniforms::setSelectionBox(params.box);
+        detail::SelectionUniforms::setModelViewProj(
+            params.viewProjMatrix * model);
+        detail::SelectionUniforms::setSelectionWorkgroupSize(
             mFaceSelectionWorkgroupSize);
-        SelectionUniforms::setNumPrimitivesForSelection(mFaceSelection.size());
-        SelectionUniforms::bind();
+        detail::SelectionUniforms::setNumPrimitivesForSelection(
+            mFaceSelection.size());
+        detail::SelectionUniforms::bind();
         mFaceSelection.bind(
             VCL_MRB_PRIMITIVE_SELECTION_BUFFER, bgfx::Access::ReadWrite);
         vertPosBuf.bindCompute(0, bgfx::Access::Read);
-        triIdxBuf.bind(5, bgfx::Access::Read);
+        triIdxBuf.bindCompute(5, bgfx::Access::Read);
         polyMapping.bindTriToPolyBuffer();
         polyMapping.bindPolyToTriBeginBuffer();
         polyMapping.bindPolyToTriCountBuffer();
@@ -711,11 +713,11 @@ private:
     {
         bgfx::ProgramHandle prog = getComputeProgramFromSelectionMode(
             Context::instance().programManager(), params.mode);
-        SelectionUniforms::setSelectionWorkgroupSize(
+        detail::SelectionUniforms::setSelectionWorkgroupSize(
             mFaceSelectionAtomicWorkgroupSize);
-        SelectionUniforms::setNumPrimitivesForSelection(
+        detail::SelectionUniforms::setNumPrimitivesForSelection(
             mFaceSelection.bufferSize());
-        SelectionUniforms::bind();
+        detail::SelectionUniforms::bind();
         mFaceSelection.bind(4, bgfx::Access::ReadWrite);
         dispatchAtomicSelection(
             params.drawViewId, prog, mFaceSelectionAtomicWorkgroupSize);

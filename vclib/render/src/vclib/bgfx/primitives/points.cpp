@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -15,10 +15,10 @@
 namespace vcl {
 
 Points::Points(
-    uint                           vertexCount,
-    OwnedOrRefBuffer<VertexBuffer> verts,
-    OwnedOrRefBuffer<VertexBuffer> normals,
-    OwnedOrRefBuffer<VertexBuffer> vertColors)
+    uint                vertexCount,
+    OwnedOrRefRawBuffer verts,
+    OwnedOrRefRawBuffer normals,
+    OwnedOrRefRawBuffer vertColors)
 {
     setVertices(vertexCount, std::move(verts));
     if (normals.isValid()) {
@@ -29,25 +29,21 @@ Points::Points(
     }
 }
 
-void Points::setVertices(uint vertexCount, OwnedOrRefBuffer<VertexBuffer> verts)
+void Points::setVertices(uint vertexCount, OwnedOrRefRawBuffer verts)
 {
     mVerPosCount           = vertexCount;
     mVertexPositions       = std::move(verts);
     mIsUpdateProgramNeeded = true;
 }
 
-void Points::setVertexNormals(
-    uint                           vNorCount,
-    OwnedOrRefBuffer<VertexBuffer> vertNormals)
+void Points::setVertexNormals(uint vNorCount, OwnedOrRefRawBuffer vertNormals)
 {
     mVerNorCount           = vNorCount;
     mVertexNormals         = std::move(vertNormals);
     mIsUpdateProgramNeeded = true;
 }
 
-void Points::setVertexColors(
-    uint                           vColsCount,
-    OwnedOrRefBuffer<VertexBuffer> vertColors)
+void Points::setVertexColors(uint vColsCount, OwnedOrRefRawBuffer vertColors)
 {
     mVerColCount           = vColsCount;
     mVertexColors          = std::move(vertColors);
@@ -83,24 +79,21 @@ void Points::draw(bgfx::ViewId viewId, uint64_t state) const
     checkAndUpdateProgram();
 
     // Upload rendering settings to the shader via uniform.
-    PointsUniforms::setWidth(mSettings.width);
-    PointsUniforms::setGeneralColor(mSettings.generalColor);
-    PointsUniforms::setDepthOffset(mSettings.depthOffset);
-    PointsUniforms::setSelectionColor(mSettings.selectionColor);
+    detail::PointsUniforms::setWidth(mSettings.width);
+    detail::PointsUniforms::setGeneralColor(mSettings.generalColor);
+    detail::PointsUniforms::setDepthOffset(mSettings.depthOffset);
+    detail::PointsUniforms::setSelectionColor(mSettings.selectionColor);
 
     // Bind the position buffer as a compute buffer (SSBO) for vertex shader
     // access. The point positions are read by the vertex pulling mechanism.
-    mVertexPositions.get().bindCompute(
-        POINTS_POSITIONS_STAGE, bgfx::Access::Read);
+    mVertexPositions.bindCompute(POINTS_POSITIONS_STAGE, bgfx::Access::Read);
 
-    if (mVertexNormals.isValid()) {
-        mVertexNormals.get().bindCompute(
-            POINTS_NORMALS_STAGE, bgfx::Access::Read);
+    if (hasNormals()) {
+        mVertexNormals.bindCompute(POINTS_NORMALS_STAGE, bgfx::Access::Read);
     }
 
-    if (mVertexColors.isValid()) {
-        mVertexColors.get().bindCompute(
-            POINTS_COLORS_STAGE, bgfx::Access::Read);
+    if (hasColors()) {
+        mVertexColors.bindCompute(POINTS_COLORS_STAGE, bgfx::Access::Read);
     }
 
     if (mSettings.selectionVisibility) {
@@ -112,7 +105,7 @@ void Points::draw(bgfx::ViewId viewId, uint64_t state) const
     bgfx::setState(state);
 
     // Bind the updated uniforms to the shader stage.
-    PointsUniforms::bind();
+    detail::PointsUniforms::bind();
 
     bgfx::submit(viewId, mProgram);
 }
@@ -133,21 +126,20 @@ void Points::drawId(bgfx::ViewId viewId, uint32_t id, uint64_t state) const
     checkAndUpdateProgram();
 
     // Upload rendering settings to the shader via uniform.
-    PointsUniforms::setWidth(mSettings.width);
-    PointsUniforms::setDepthOffset(mSettings.depthOffset);
-    PointsUniforms::setId(id);
+    detail::PointsUniforms::setWidth(mSettings.width);
+    detail::PointsUniforms::setDepthOffset(mSettings.depthOffset);
+    detail::PointsUniforms::setId(id);
 
     // Bind the position buffer as a compute buffer (SSBO) for vertex shader
     // access. The point positions are read by the vertex pulling mechanism.
-    mVertexPositions.get().bindCompute(
-        POINTS_POSITIONS_STAGE, bgfx::Access::Read);
+    mVertexPositions.bindCompute(POINTS_POSITIONS_STAGE, bgfx::Access::Read);
 
     bgfx::setVertexCount(mVerPosCount * 6);
 
     bgfx::setState(state);
 
     // Bind the updated uniforms to the shader stage.
-    PointsUniforms::bind();
+    detail::PointsUniforms::bind();
 
     bgfx::submit(viewId, mIdProgram);
 }
@@ -165,11 +157,14 @@ void Points::checkAndUpdateProgram() const
         return;
     }
 
+    detail::checkComputeReadable(
+        mVertexPositions, "Points", "Vertex positions");
+
     if (mSettings.colorSetting == ColorSetting::PER_VERTEX) {
-        if (!mVertexColors.isValid()) {
+        if (!hasColors()) {
             throw std::runtime_error(
-                "Points: PER_VERTEX color setting requires a valid vertex "
-                "color buffer.");
+                "Points: PER_VERTEX color setting requires a valid "
+                "compute-readable vertex color buffer.");
         }
         if (mVerColCount != mVerPosCount) {
             throw std::runtime_error(
@@ -178,10 +173,10 @@ void Points::checkAndUpdateProgram() const
         }
     }
     if (mSettings.shading == Shading::PER_VERTEX) {
-        if (!mVertexNormals.isValid()) {
+        if (!hasNormals()) {
             throw std::runtime_error(
-                "Points: PER_VERTEX shading setting requires a valid vertex "
-                "normal buffer.");
+                "Points: PER_VERTEX shading setting requires a valid "
+                "compute-readable vertex normal buffer.");
         }
         if (mVerNorCount != mVerPosCount) {
             throw std::runtime_error(

@@ -1,5 +1,5 @@
 # VCLib - Visual Computing Library
-# Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+# Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 #
 # This Source Code Form is subject to the terms of the Mozilla Public License,
 # v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -25,12 +25,18 @@ if(TARGET vclib-3rd-bgfx)
     add_subdirectory(008-focus-headless)
     add_subdirectory(009-camera-gltf-headless)
     add_subdirectory(013-render-teardown-headless)
+    add_subdirectory(018-canvas-surface-headless)
+    add_subdirectory(019-viewer-paint-requests-headless)
     if(TARGET vclib-3rd-glfw)
         add_subdirectory(010-glfw-window-lifecycle)
     endif()
     if(TARGET vclib-3rd-qt)
         add_subdirectory(011-qt-window-lifetime)
     endif()
+endif()
+
+if(TARGET vclib-3rd-glfw AND TARGET vclib-3rd-imgui)
+    add_subdirectory(020-glfw-imgui-dpi)
 endif()
 
 if(TARGET vclib-3rd-qt)

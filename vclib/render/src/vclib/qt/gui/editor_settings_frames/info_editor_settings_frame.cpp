@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -24,7 +24,7 @@ InfoEditorSettingsFrame::InfoEditorSettingsFrame(
 
     connect(
         mUI->highlightWidthSlider,
-        &QSlider::valueChanged,
+        &FloatSlider::valueChanged,
         this,
         &InfoEditorSettingsFrame::onLinesWidthSliderValueChanged);
 
@@ -71,7 +71,7 @@ void InfoEditorSettingsFrame::updateGUI()
     int   textSize  = mSettings.textSize;
 
     mUI->editModeFrame->hide();
-    mUI->highlightWidthSlider->setValue(int(thickness));
+    mUI->highlightWidthSlider->setValue(thickness);
     mUI->highlightColorPushButton->setBackgroundColor(
         QColor(c.red(), c.green(), c.blue(), c.alpha()));
 
@@ -85,9 +85,9 @@ void InfoEditorSettingsFrame::updateGUI()
     mUI->textColorPushButton->blockSignals(b4);
 }
 
-void InfoEditorSettingsFrame::onLinesWidthSliderValueChanged(int value)
+void InfoEditorSettingsFrame::onLinesWidthSliderValueChanged(float value)
 {
-    mSettings.thickness = float(value);
+    mSettings.thickness = value;
     emit settingsUpdated();
 }
 

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -41,6 +41,11 @@ template<typename DR>
 using WMG = vcl::glfw::WindowManager<DR>;
 #endif
 
+// RenderApp wants drawers with one template parameter, and EventDrawer has also
+// one with a default value: Clang accepts it directly only from version 19
+template<typename DR>
+using NonBlockerEventDrawer = vcl::EventDrawer<DR>;
+
 // generic static asserts for drawers that should work with any window manager
 template<template<typename> typename WM>
 void drawersStaticAssertsWM()
@@ -48,7 +53,7 @@ void drawersStaticAssertsWM()
     using namespace vcl;
 
     using RenderAppPD  = RenderApp<WM, Canvas, PlainDrawer>;
-    using RenderAppED  = RenderApp<WM, Canvas, EventDrawer>;
+    using RenderAppED  = RenderApp<WM, Canvas, NonBlockerEventDrawer>;
     using RenderAppBED = RenderApp<WM, Canvas, BlockerEventDrawer>;
     using RenderAppTED = RenderApp<WM, Canvas, TrackBallEventDrawer>;
     using RenderAppVD  = RenderApp<WM, Canvas, ViewerDrawer>;

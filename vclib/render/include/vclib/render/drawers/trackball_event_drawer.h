@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -49,6 +49,9 @@ private:
     // translation step in camera space
     static constexpr double DISCRETE_TRANSLATION_STEP = 0.1;
     static constexpr double DISCRETE_ROTATION_STEP    = M_PI_4 / 3.0; // 15 deg
+
+    // roll angle for each pixel of scroll: 60 pixels are a rotation step
+    static constexpr double SCROLL_ROLL_STEP = DISCRETE_ROTATION_STEP / 60.0;
 
     uint mWidth  = 1024;
     uint mHeight = 768;
@@ -105,33 +108,50 @@ public:
         return mTrackball.projectionMatrix();
     }
 
+    /**
+     * @brief Resets the view to the last fitted scene, and the directional
+     * light to its default direction.
+     */
     void reset()
     {
-        mTrackball.reset(
-            mDefaultTrackBallCenter, 1.5 / mDefaultTrackBallRadius);
+        mTrackball.reset(mDefaultTrackBallCenter, defaultScale());
+        requestUpdate();
     }
 
     void focus(const Point3<Scalar>& center)
     {
         mTrackball.applyAtomicMotion(TrackballMotionType::FOCUS, center);
+        requestUpdate();
     }
 
+    /**
+     * @brief Resets the view to frame the given sphere, leaving the directional
+     * light as it is.
+     * @param[in] center: The center of the sphere.
+     * @param[in] radius: The radius of the sphere.
+     */
     void fitScene(const Point3<Scalar>& center, Scalar radius)
     {
         mDefaultTrackBallCenter = center;
         mDefaultTrackBallRadius = radius;
 
-        reset();
+        mTrackball.resetView(mDefaultTrackBallCenter, defaultScale());
+        requestUpdate();
     }
 
     void fitView(const Point3<Scalar>& center)
     {
         mTrackball.adaptCurrentViewToCenter(center);
+        requestUpdate();
     }
 
     Camera<Scalar> camera() const { return mTrackball.camera(); }
 
-    void setCamera(const Camera<Scalar>& cam) { mTrackball.setCamera(cam); }
+    void setCamera(const Camera<Scalar>& cam)
+    {
+        mTrackball.setCamera(cam);
+        requestUpdate();
+    }
 
     DirectionalLight<Scalar> light() const { return mTrackball.light(); }
 
@@ -424,6 +444,9 @@ protected:
     void requestUpdate() { derived()->update(); }
 
 private:
+    // the scale that frames the last fitted scene
+    Scalar defaultScale() const { return 1.5 / mDefaultTrackBallRadius; }
+
     void resizeViewer(uint w, uint h)
     {
         mWidth  = w;
@@ -452,13 +475,6 @@ private:
     {
         // if dragging, do not update the current mouse button
         if (mTrackball.isDragging()) {
-            return;
-        }
-
-        // ignore spurious single-click press events emitted by some systems
-        // immediately after a double-click event
-        if (mCurrentMouseButton == input.button && mIsDoubleClick &&
-            !input.isDoubleClick) {
             return;
         }
 
@@ -495,24 +511,33 @@ private:
 
     void scroll(Scalar pixelDeltaX, Scalar pixelDeltaY)
     {
-        if (pixelDeltaX == 0 && pixelDeltaY == 0) {
+        scrollAxis(ScrollAxis::HORIZONTAL, pixelDeltaX);
+        scrollAxis(ScrollAxis::VERTICAL, pixelDeltaY);
+    }
+
+    void scrollAxis(ScrollAxis::Enum axis, Scalar pixelDelta)
+    {
+        if (pixelDelta == 0)
             return;
-        }
 
-        if (pixelDeltaX != 0) {
-            auto actionOpt = scrollAtomicMap().action(
-                {ScrollAxis::HORIZONTAL, mCurrentKeyModifiers});
-            if (actionOpt.has_value()) {
-                mTrackball.applyAtomicMotion(actionOpt.value(), pixelDeltaX);
-            }
-        }
+        const auto motion =
+            scrollAtomicMap().action({axis, mCurrentKeyModifiers});
+        if (!motion.has_value())
+            return;
 
-        if (pixelDeltaY != 0) {
-            auto actionOpt = scrollAtomicMap().action(
-                {ScrollAxis::VERTICAL, mCurrentKeyModifiers});
-            if (actionOpt.has_value()) {
-                mTrackball.applyAtomicMotion(actionOpt.value(), pixelDeltaY);
-            }
+        mTrackball.applyAtomicMotion(
+            motion.value(), scrollStep(motion.value(), pixelDelta));
+    }
+
+    // converts the pixels of the scroll into the step taken by the motion
+    static Scalar scrollStep(TrackballMotionType motion, Scalar pixelDelta)
+    {
+        switch (motion) {
+        case TrackballMotionType::ROLL:
+            return Scalar(pixelDelta * SCROLL_ROLL_STEP);
+        case TrackballMotionType::SCALE:
+            return -pixelDelta; // a positive scroll zooms out
+        default: return pixelDelta;
         }
     }
 
@@ -524,6 +549,8 @@ private:
             auto it = mAtomicActionRegistry.find(actionNameOpt.value());
             if (it != mAtomicActionRegistry.end()) {
                 it->second(*this);
+                // a drag in progress restarts from the new view
+                mTrackball.endDragMotion(currentMotion());
             }
         }
 
@@ -589,73 +616,59 @@ private:
         using TBED = TrackBallEventDrawerT;
 
         return {
-            {"Reset Trackball",         [](TBED& d) { d.reset(); }           },
+            {"Reset Trackball",         [](TBED& d) { d.reset(); }     },
             {"Reset Directional Light",
-             [](TBED& d) { d.mTrackball.resetDirectionalLight(); }           },
+             [](TBED& d) { d.mTrackball.resetDirectionalLight(); }     },
 
             // rotate
             {"Rotate X+",
              [](TBED& d) {
                  rotate(d.mTrackball, UNIT_X, DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Rotate Y-",
              [](TBED& d) {
                  rotate(d.mTrackball, UNIT_Y, -DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Rotate Y+",
              [](TBED& d) {
                  rotate(d.mTrackball, UNIT_Y, DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Rotate X-",
              [](TBED& d) {
                  rotate(d.mTrackball, UNIT_X, -DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
 
             // translate
             {"Translate Y+",
              [](TBED& d) {
                  translate(d.mTrackball, UNIT_Y * DISCRETE_TRANSLATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Translate Y-",
              [](TBED& d) {
                  translate(d.mTrackball, -UNIT_Y * DISCRETE_TRANSLATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Translate X-",
              [](TBED& d) {
                  translate(d.mTrackball, -UNIT_X * DISCRETE_TRANSLATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Translate X+",
              [](TBED& d) {
                  translate(d.mTrackball, UNIT_X * DISCRETE_TRANSLATION_STEP);
-             }                                                               },
+             }                                                         },
 
             // set view
-            {"View Front",              [](TBED& d) { d.mTrackball.reset(); }},
+            {"View Front",
+             [](TBED& d) { d.mTrackball.setRotation(UNIT_X, 0); }      },
             {"View Top",
-             [](TBED& d) {
-                 d.mTrackball.reset();
-                 rotate(d.mTrackball, UNIT_X, M_PI_2);
-             }                                                               },
+             [](TBED& d) { d.mTrackball.setRotation(UNIT_X, M_PI_2); } },
             {"View Right",
-             [](TBED& d) {
-                 d.mTrackball.reset();
-                 rotate(d.mTrackball, UNIT_Y, -M_PI_2);
-             }                                                               },
+             [](TBED& d) { d.mTrackball.setRotation(UNIT_Y, -M_PI_2); }},
             {"View Back",
-             [](TBED& d) {
-                 d.mTrackball.reset();
-                 rotate(d.mTrackball, UNIT_Y, M_PI);
-             }                                                               },
+             [](TBED& d) { d.mTrackball.setRotation(UNIT_Y, M_PI); }   },
             {"View Bottom",
-             [](TBED& d) {
-                 d.mTrackball.reset();
-                 rotate(d.mTrackball, UNIT_X, -M_PI_2);
-             }                                                               },
+             [](TBED& d) { d.mTrackball.setRotation(UNIT_X, -M_PI_2); }},
             {"View Left",
-             [](TBED& d) {
-                 d.mTrackball.reset();
-                 rotate(d.mTrackball, UNIT_Y, M_PI_2);
-             }                                                               },
+             [](TBED& d) { d.mTrackball.setRotation(UNIT_Y, M_PI_2); } },
 
             // projection mode
             {"Toggle Projection",
@@ -666,25 +679,25 @@ private:
                          Camera<Scalar>::ProjectionMode::ORTHO :
                          Camera<Scalar>::ProjectionMode::PERSPECTIVE;
                  d.mTrackball.setProjectionMode(v);
-             }                                                               },
+             }                                                         },
 
             // rotate light
             {"Rotate Light X+",
              [](TBED& d) {
                  rotateLight(d.mTrackball, UNIT_X, DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Rotate Light Y-",
              [](TBED& d) {
                  rotateLight(d.mTrackball, UNIT_Y, -DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Rotate Light Y+",
              [](TBED& d) {
                  rotateLight(d.mTrackball, UNIT_Y, DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
             {"Rotate Light X-",
              [](TBED& d) {
                  rotateLight(d.mTrackball, UNIT_X, -DISCRETE_ROTATION_STEP);
-             }                                                               },
+             }                                                         },
         };
     }
 };

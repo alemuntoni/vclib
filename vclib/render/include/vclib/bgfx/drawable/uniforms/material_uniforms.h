@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -21,7 +21,7 @@ namespace vcl {
  * uniforms related to a material.
  *
  * It provides a static interface to set the uniform data based on the
- * current material data and to bind the uniforms to the shader programs.
+ * current material data and to bind the uniforms to the next draw call.
  */
 class MaterialUniforms
 {

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -36,7 +36,7 @@ TEST_CASE("Points Shading Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 
     SECTION("Shading Vert")
@@ -58,7 +58,7 @@ TEST_CASE("Points Shading Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 }
 
@@ -84,7 +84,7 @@ TEST_CASE("Points Color Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 
     SECTION("Color Mesh")
@@ -111,7 +111,7 @@ TEST_CASE("Points Color Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 
     SECTION("Color Vertex")
@@ -146,7 +146,7 @@ TEST_CASE("Points Color Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 }
 
@@ -171,7 +171,7 @@ TEST_CASE("Points Shape Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 
     SECTION("Shape Circle")
@@ -193,7 +193,7 @@ TEST_CASE("Points Shape Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 }
 
@@ -227,7 +227,7 @@ TEST_CASE("Points Selection")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 }
 
@@ -258,7 +258,7 @@ TEST_CASE("Points Depth Offset")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.0f,
-            -150.0f);
+            150.0f);
     }
 }
 
@@ -278,10 +278,10 @@ TEST_CASE("Points Small Counts")
                     vcl::Color::Yellow,
                     vcl::Color::Cyan};
 
-                for (double y = 0; uint n : {1, 2, 5}) {
+                for (double y = 0; vcl::uint n : {1, 2, 5}) {
                     std::vector<vcl::Point3d> positions;
                     std::vector<vcl::Point3d> normals;
-                    for (uint i = 0; i < n; ++i) {
+                    for (vcl::uint i = 0; i < n; ++i) {
                         positions.push_back({double(i), y, 0.0});
                         normals.push_back(
                             vcl::Point3d(0.0, double(i), 2.0).normalized());

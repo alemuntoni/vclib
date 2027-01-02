@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -13,7 +13,11 @@
 
 #include <vclib/base.h>
 
+#include <vclib/bgfx/read_from_gpu_buffer.h>
 #include <vclib/bgfx/uniform.h>
+
+#include <array>
+#include <stdexcept>
 
 namespace vcl {
 
@@ -146,7 +150,7 @@ bool Context::supportsCompute() const
 
 bgfx::ViewId Context::requestViewId(bool highPriority)
 {
-    std::lock_guard<std::mutex> lock(sMutex);
+    std::lock_guard<std::mutex> lock(mViewMutex);
     bgfx::ViewId                viewId = BGFX_INVALID_HANDLE;
     if (mViewSet.size() > 0) {
         std::set<bgfx::ViewId>::iterator it;
@@ -165,7 +169,7 @@ bgfx::ViewId Context::requestViewId(bool highPriority)
 
 void Context::releaseViewId(bgfx::ViewId viewId)
 {
-    std::lock_guard<std::mutex> lock(sMutex);
+    std::lock_guard<std::mutex> lock(mViewMutex);
     mViewSet.insert(viewId);
 }
 
@@ -352,6 +356,58 @@ void Context::registerStaticUniform(vcl::Uniform& u)
     mStaticUniforms.push_back(std::ref(u));
 }
 
+void Context::releaseReadbackAfterFrame(
+    std::unique_ptr<detail::ReadFromGPUBuffer> readback)
+{
+    if (!readback)
+        return;
+
+    std::lock_guard<std::mutex> lock(mWaitingReadbacksMutex);
+    mWaitingReadbacks.push_back(std::move(readback));
+}
+
+uint32_t Context::submitFrame()
+{
+    const uint32_t frame = bgfx::frame();
+    releaseWaitingReadbacks(frame);
+    return frame;
+}
+
+uint32_t Context::lastFrame() const
+{
+    std::lock_guard<std::mutex> lock(mWaitingReadbacksMutex);
+    return mLastFrame;
+}
+
+// currentFrame is the last submitted frame
+void Context::releaseWaitingReadbacks(uint32_t currentFrame)
+{
+    std::vector<std::unique_ptr<detail::ReadFromGPUBuffer>> doneReadbacks;
+    {
+        std::lock_guard<std::mutex> lock(mWaitingReadbacksMutex);
+        if (currentFrame > mLastFrame)
+            mLastFrame = currentFrame;
+
+        if (!mWaitingReadbacks.empty()) {
+            std::size_t writeIdx = 0;
+            for (std::size_t i = 0; i < mWaitingReadbacks.size(); ++i) {
+                auto& r = mWaitingReadbacks[i];
+                if (!r || !r->isSubmitted() || r->isAvailable(currentFrame)) {
+                    doneReadbacks.push_back(std::move(r));
+                }
+                else {
+                    if (writeIdx != i)
+                        mWaitingReadbacks[writeIdx] = std::move(r);
+                    ++writeIdx;
+                }
+            }
+            mWaitingReadbacks.resize(writeIdx);
+        }
+    }
+
+    // doneReadbacks are destroyed here, outside mWaitingReadbacksMutex
+}
+
 Context::Context(
     void*                       windowHandle,
     void*                       displayHandle,
@@ -429,13 +485,41 @@ Context::Context(
     mFontManager    = new FontManager();
     mProgramManager = new ProgramManager(bgfx::getCaps()->rendererType);
 
+    // a white pixel, and a white pixel for each face
+    std::array<uint32_t, 6> white;
+    white.fill(0xFFFFFFFF);
+    mEmptyTexture = bgfx::createTexture2D(
+        1,
+        1,
+        false,
+        1,
+        bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_NONE,
+        bgfx::copy(white.data(), sizeof(uint32_t)));
+    mEmptyCubemap = bgfx::createTextureCube(
+        1,
+        false,
+        1,
+        bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_NONE,
+        bgfx::copy(white.data(), sizeof(white)));
+
     sRenderType = bgfx::getCaps()->rendererType;
 }
 
 Context::~Context()
 {
+    if (!mWaitingReadbacks.empty()) {
+        // Wait for bgfx's render thread to complete the waiting GPU readbacks
+        // before freeing their CPU buffers and GPU handles.
+        bgfx::frame();
+        bgfx::frame();
+        mWaitingReadbacks.clear();
+    }
     delete mFontManager;
     delete mProgramManager;
+    bgfx::destroy(mEmptyTexture);
+    bgfx::destroy(mEmptyCubemap);
     for (auto& uRef : mStaticUniforms) {
         uRef.get().destroy();
     }

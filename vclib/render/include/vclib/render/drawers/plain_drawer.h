@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -28,6 +28,9 @@ namespace vcl {
  *   `onInit` of a drawer throws, the drawers initialized before it are
  *   closed, in reverse order, then the canvas; its own `onClose` is not
  *   called, and no other member function is called afterwards.
+ * - `onResize` receives the size of the canvas, that may be only a part of the
+ *   window. Everything a drawer draws or receives is in physical pixels from
+ *   the top left corner of the canvas.
  * - `onResize`, the draw member functions (`onDraw`, `onDrawContent`,
  *   `onDrawId`, `onPostDraw`) and the input events are called only after
  *   `onInit` and before `onClose`. If the window has been resized before

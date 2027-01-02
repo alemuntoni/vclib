@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -100,17 +100,21 @@ void Callback::screenShot(
     uint32_t                  size,
     bool                      yflip)
 {
-    vcl::Color::Format colorFormat = vcl::Color::Format::BGRA;
+    // bgfx names the channels in memory order, Color from the most significant
+    // byte of the integer
+    vcl::Color::Format colorFormat = vcl::Color::Format::ARGB;
     switch (format) {
     case bgfx::TextureFormat::BGRA8: break;
     case bgfx::TextureFormat::RGBA8:
-        colorFormat = vcl::Color::Format::ARGB;
+        colorFormat = vcl::Color::Format::ABGR;
         break;
     default:
         std::cerr << "Unsupported texture format for screenshot: " << std::endl;
         return;
     }
 
+    // TODO: check the pitch. Image reads the rows as contiguous, so the picture
+    // is wrong when they are padded
     vcl::Image img(data, width, height, yflip, colorFormat);
     vcl::saveImage(img, filePath);
 }

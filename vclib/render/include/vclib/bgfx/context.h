@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <vector>
@@ -27,6 +28,10 @@
 namespace vcl {
 
 class Uniform;
+
+namespace detail {
+class ReadFromGPUBuffer;
+} // namespace detail
 
 class Context
 {
@@ -41,10 +46,14 @@ class Context
     // ordered set of views (high priority from top, low priority at the
     // bottom)
     std::set<bgfx::ViewId> mViewSet;
+    std::mutex             mViewMutex;
 
     Callback        mCallBack;
     FontManager*    mFontManager    = nullptr;
     ProgramManager* mProgramManager = nullptr;
+
+    bgfx::TextureHandle mEmptyTexture = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle mEmptyCubemap = BGFX_INVALID_HANDLE;
 
     inline static bgfx::RendererType::Enum sRenderType =
         bgfx::RendererType::Count;
@@ -58,6 +67,10 @@ class Context
     inline static std::mutex            sMutex;
 
     std::vector<std::reference_wrapper<vcl::Uniform>> mStaticUniforms;
+
+    mutable std::mutex mWaitingReadbacksMutex;
+    uint32_t           mLastFrame = 0;
+    std::vector<std::unique_ptr<detail::ReadFromGPUBuffer>> mWaitingReadbacks;
 
 public:
     // default values, used for optional parameters
@@ -216,15 +229,51 @@ public:
     ProgramManager& programManager();
 
     /**
-     * @brief Registers a static uniform wrapper with the context.
+     * @brief Returns a white 2D texture of one pixel, for the stages that a
+     * shader declares but a draw does not use.
+     */
+    bgfx::TextureHandle emptyTexture() const { return mEmptyTexture; }
+
+    /**
+     * @brief Returns a white cubemap of one pixel per face, for the stages that
+     * a shader declares but a draw does not use.
+     */
+    bgfx::TextureHandle emptyCubemap() const { return mEmptyCubemap; }
+
+    /**
+     * @brief Registers a static uniform, that the context will destroy just
+     * before shutting down bgfx. vcl::StaticUniform calls it: see its
+     * documentation for the reasons.
      *
-     * The context takes ownership of the reference and guarantees its cleanup
-     * before the context shutdown, avoiding crashes or leaks during static
-     * de-initialization.
-     *
-     * @param[in] u: A reference to the uniform to register.
+     * @param[in] u: The uniform. The context keeps a reference to it, so it
+     * must exist until the shutdown.
      */
     void registerStaticUniform(vcl::Uniform& u);
+
+    /**
+     * @brief Keeps an in-flight GPU readback, whose canvas has been closed
+     * without calling `bgfx::frame()`, until the GPU has finished writing to
+     * its CPU buffer; then destroys it.
+     */
+    void releaseReadbackAfterFrame(
+        std::unique_ptr<detail::ReadFromGPUBuffer> readback);
+
+    /**
+     * @brief Submits the frame of the whole program with `bgfx::frame()`, then
+     * releases what releaseReadbackAfterFrame() has left waiting for it.
+     *
+     * A canvas on its own surface calls it at each paint. The parent of other
+     * canvases calls it once for all of them: with `bgfx::frame()` alone, what
+     * they are reading would never arrive.
+     *
+     * @return The number of the frame.
+     */
+    uint32_t submitFrame();
+
+    /**
+     * @brief Returns the number of the last frame submitted by submitFrame().
+     */
+    uint32_t lastFrame() const;
 
     /**
      * @brief Given a template type T, allocate an array of T of given size,
@@ -253,6 +302,8 @@ private:
         vcl::NativeWindowHandleType windowType);
 
     ~Context();
+
+    void releaseWaitingReadbacks(uint32_t currentFrame);
 
     static uint resetFlags();
 

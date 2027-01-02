@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -14,7 +14,7 @@
 
 /* Stages */
 
-// first 10 stages for 2d textures, then 3 for cubemaps, and 2 buffers
+// first 9 stages for 2d textures, then 3 for cubemaps, and 3 for buffers
 #define VCL_MRB_MAX_TEXTURES 9
 
 #define VCL_MRB_CUBEMAP0 9

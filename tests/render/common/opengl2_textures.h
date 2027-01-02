@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -32,6 +32,11 @@
 #include <vector>
 
 using TextureSize = std::pair<GLint, GLint>;
+
+// textures with unusual sizes, so that they are not mistaken for other ones
+constexpr TextureSize TEST_TEXTURE_SIZE  = {3, 5};
+constexpr TextureSize MESH_TEXTURE_SIZE  = {7, 11};
+constexpr TextureSize OTHER_TEXTURE_SIZE = {13, 3};
 
 // size of a texture in the current context, {0, 0} if there is no texture
 // with that name

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -21,6 +21,7 @@
 #include <vclib/space/complex.h>
 
 #include <optional>
+#include <stdexcept>
 
 namespace vcl {
 
@@ -153,15 +154,12 @@ public:
 
         auto size = Base::viewerCanvasSize();
         if (!mTextViewInitialized) {
-            mTextView.init(size.x(), size.y());
+            mTextView.init();
             auto dpi = Base::viewerDpiScale();
             mTextView.setTextFont(
                 vcl::VclFont::DROID_SANS, mTextSize * dpi.x());
             mTextView.enableText(Base::isActive());
             mTextViewInitialized = true;
-        }
-        else {
-            mTextView.resize(size.x(), size.y());
         }
 
         mTextView.clearText();
@@ -183,7 +181,10 @@ public:
             }
         }
 
-        mTextView.frame(viewId, Base::viewerCanvasFrameBuffer());
+        mTextView.frame(
+            viewId,
+            Base::viewerCanvasFrameBuffer(),
+            Base::viewerCanvasFrameBufferRect());
     }
 
     // the text buffers, created at the first draw, are destroyed while bgfx is

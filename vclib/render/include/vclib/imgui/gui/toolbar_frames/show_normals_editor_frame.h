@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -121,24 +121,32 @@ private:
         ImGui::Separator();
 
         // Length Ratio
-        float lengthRatio = sts.normalLengthRatio;
         ImGui::RowLabel("Length Ratio:");
         ImGui::SetNextItemWidth(150);
-        if (ImGui::SliderFloat(
-                "##SNLengthRatio", &lengthRatio, 0.0f, 1.0f, "%.2f")) {
-            sts.normalLengthRatio = lengthRatio;
-            mEditor->refresh();
-        }
+        ImGui::SliderFloat(
+            "##SNLengthRatio",
+            [&] { return sts.normalLengthRatio; },
+            [&](float v) {
+                sts.normalLengthRatio = v;
+                mEditor->refresh();
+            },
+            0.0f,
+            1.0f,
+            "%.2f");
 
         // Lines width
-        float thickness = sts.thickness;
         ImGui::RowLabel("Lines Width:");
         ImGui::SetNextItemWidth(150);
-        if (ImGui::SliderFloat(
-                "##SNThickness", &thickness, 1.0f, 10.0f, "%.1f")) {
-            sts.thickness = thickness;
-            mEditor->refreshSettings();
-        }
+        ImGui::SliderFloat(
+            "##SNThickness",
+            [&] { return sts.thickness; },
+            [&](float v) {
+                sts.thickness = v;
+                mEditor->refreshSettings();
+            },
+            1.0f,
+            10.0f,
+            "%.1f");
 
         ImGui::Separator();
 

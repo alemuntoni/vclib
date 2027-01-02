@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -344,23 +344,28 @@ bool ReadFromGPUBuffer::submit()
 // ============================================================================
 
 uint ReadFromGPUBuffer::submit(
-    const IndexBuffer& buf,
-    uint               elementCount,
-    uint               elementBitSize,
-    CallbackReadBuffer callback)
+    const ComputeBuffer& buf,
+    uint                 elementCount,
+    uint                 elementBitSize,
+    CallbackReadBuffer   callback)
 {
     if (mSource != Source::COMPUTE_BUFFER) {
-        std::cerr << "ReadFromGPUBuffer::submit(IndexBuffer): called on a "
+        std::cerr << "ReadFromGPUBuffer::submit(ComputeBuffer): called on a "
                      "non-COMPUTE_BUFFER instance\n";
         return 0;
     }
     if (!buf.isValid()) {
-        std::cerr << "ReadFromGPUBuffer::submit(IndexBuffer): buffer is "
+        std::cerr << "ReadFromGPUBuffer::submit(ComputeBuffer): buffer is "
                      "invalid\n";
         return 0;
     }
+    if (!buf.canComputeRead()) {
+        std::cerr << "ReadFromGPUBuffer::submit(ComputeBuffer): buffer was not "
+                     "created with BGFX_BUFFER_COMPUTE_READ\n";
+        return 0;
+    }
     if (!bgfx::isValid(mGPUTexHandle) || !bgfx::isValid(mCPUTexHandle)) {
-        std::cerr << "ReadFromGPUBuffer::submit(IndexBuffer): called on an "
+        std::cerr << "ReadFromGPUBuffer::submit(ComputeBuffer): called on an "
                      "uninitialized instance\n";
         return 0;
     }
@@ -394,7 +399,7 @@ uint ReadFromGPUBuffer::submit(
     bgfx::setImage(
         4, mGPUTexHandle, 0, bgfx::Access::Write, bgfx::TextureFormat::RGBA8);
     mBufferToTexUnif.bind(unifData.data());
-    buf.bind(5, bgfx::Access::Read);
+    buf.bindCompute(5, bgfx::Access::Read);
     bgfx::dispatch(
         dispatchView,
         pm.getComputeProgram<vcl::ComputeProgram::BUFFER_TO_TEX>(),

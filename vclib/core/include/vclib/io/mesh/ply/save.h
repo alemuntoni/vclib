@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -15,6 +15,8 @@
 #include "detail/vertex.h"
 
 #include <vclib/io/mesh/settings.h>
+
+#include <map>
 
 namespace vcl {
 
@@ -56,12 +58,27 @@ void savePly(
         }
     }
 
+    std::map<std::string, std::string> savedTexturePaths;
+    const BitSet16                     plyTextureTypes = {
+        Material::TextureType::BASE_COLOR,
+        Material::TextureType::METALLIC_ROUGHNESS,
+        Material::TextureType::NORMAL,
+        Material::TextureType::OCCLUSION,
+        Material::TextureType::EMISSIVE};
+
+    if constexpr (HasMaterials<MeshType>) {
+        if (header.hasMaterials() && settings.saveTextureImages) {
+            savedTexturePaths = buildTextureOutputPathMap(m, plyTextureTypes);
+        }
+    }
+
     // When meshlabCompatibility is enabled, we intentionally add legacy texture
     // information to the header (via addTexturesToHeader) in addition to the
     // newer material element written later. This redundancy maximizes
     // compatibility with tools that only understand one of the two formats.
-    if (settings.meshlabCompatibility) {
-        addTexturesToHeader(header, m);
+    if (header.hasMaterials() && settings.meshlabCompatibility) {
+        addTexturesToHeader(
+            header, m, settings.saveTextureImages, savedTexturePaths);
     }
 
     // this should never happen
@@ -86,10 +103,17 @@ void savePly(
 
     if constexpr (HasMaterials<MeshType>) {
         if (header.hasMaterials()) {
-            writePlyMaterials(fp, header, m);
-        }
-        if (settings.saveTextureImages) {
-            saveTextureImages(m, fileBasePath, BitSet16::ALL(), log);
+            writePlyMaterials(
+                fp,
+                header,
+                m,
+                settings.saveTextureImages,
+                savedTexturePaths,
+                log);
+            if (settings.saveTextureImages) {
+                detail::saveTextureImages(
+                    m, fileBasePath, plyTextureTypes, savedTexturePaths, log);
+            }
         }
     }
 }

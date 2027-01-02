@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -17,14 +17,15 @@
 #include <array>
 #include <bit>
 
-namespace vcl {
+namespace vcl::detail {
 
 /**
  * @brief The SelectionUniforms class is responsible for managing the shader
  * uniforms related to mesh selection.
  *
  * It provides a static interface to set the uniform data based on the
- * current selection data and to bind the uniforms to the shader programs.
+ * current selection data and to bind the uniforms to the next draw call
+ * or dispatch.
  */
 class SelectionUniforms
 {
@@ -125,6 +126,6 @@ public:
     }
 };
 
-} // namespace vcl
+} // namespace vcl::detail
 
 #endif // VCL_BGFX_DRAWABLE_UNIFORMS_SELECTION_UNIFORMS_H

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -57,9 +57,9 @@ class MeshRenderBuffers : public MeshRenderData
     MeshPolyMappingBuffers mPolyMapping;
     MeshSelectionBuffers   mSelection;
 
-    IndexBuffer  mTriangleIndexBuffer;
-    VertexBuffer mTriangleNormalBuffer;
-    VertexBuffer mTriangleColorBuffer;
+    IndexBuffer mTriangleIndexBuffer;
+    RawBuffer   mTriangleNormalBuffer;
+    RawBuffer   mTriangleColorBuffer;
 
     Lines mEdgeLines;
 
@@ -82,6 +82,14 @@ class MeshRenderBuffers : public MeshRenderData
                      ...
                 };
             }(std::make_index_sequence<N_TEXTURE_TYPES> {});
+
+    // samplers of the cubemaps of the environment, used when there is none
+    static inline StaticUniform sIrradianceSamplerUniform {
+        "s_irradiance",
+        bgfx::UniformType::Sampler};
+    static inline StaticUniform sSpecularSamplerUniform {
+        "s_specular",
+        bgfx::UniformType::Sampler};
 
 public:
     MeshRenderBuffers() = default;
@@ -254,12 +262,12 @@ public:
         else {
             const auto& chunk = Base::triangleChunk(chunkToBind);
             mTriangleIndexBuffer.bind(
-                chunk.startIndex * 3, chunk.indexCount * 3);
+                chunk.firstTriangle * 3, chunk.triangleCount * 3);
         }
 
-        mTriangleNormalBuffer.bindCompute(VCL_MRB_PRIMITIVE_NORMAL_BUFFER);
+        mTriangleNormalBuffer.bind(VCL_MRB_PRIMITIVE_NORMAL_BUFFER);
 
-        mTriangleColorBuffer.bindCompute(VCL_MRB_PRIMITIVE_COLOR_BUFFER);
+        mTriangleColorBuffer.bind(VCL_MRB_PRIMITIVE_COLOR_BUFFER);
     }
 
     void drawEdgeLines(uint viewId) const { mEdgeLines.draw(viewId); }
@@ -280,18 +288,25 @@ public:
 
     /**
      * @brief Binds the textures associated to the material of the given
-     * triangle chunk. Returns the number of bound textures.
+     * triangle chunk, starting from the stage 0. Returns the number of bound
+     * textures.
+     *
+     * A material can have more textures than the available stages: the ones
+     * that don't fit, which are the last types of Material::TextureType, are
+     * not used.
      *
      * @param[in] mrs: the mesh render settings, needed to identify the material
      * index to use (per vertex or per face)
      * @param[in] chunkNumber: the triangle chunk number
      * @param[in] m: the mesh
+     * @param[in] maxTextures: the number of available stages
      * @return the number of bound textures
      */
     uint bindTextures(
         const MeshRenderSettings& mrs,
         uint                      chunkNumber,
-        const MeshType&           m) const
+        const MeshType&           m,
+        uint                      maxTextures) const
     {
         ushort materialId = Base::materialIndex(mrs, chunkNumber);
 
@@ -301,7 +316,8 @@ public:
             DrawableMeshUniforms::TextureType::BASE_COLOR;
 
         if (materialId != USHORT_NULL) {
-            for (uint j = 0; j < N_TEXTURE_TYPES; ++j) {
+            for (uint j = 0; j < N_TEXTURE_TYPES && boundTextures < maxTextures;
+                 ++j) {
                 const auto& td = m.material(materialId).textureDescriptor(j);
                 const std::string& path = td.path();
                 if (!path.empty()) {
@@ -310,7 +326,9 @@ public:
                         uint flags = Texture::samplerFlagsFromTexture(td);
                         tex.bind(
                             boundTextures,
-                            sTextureSamplerUniforms[j].get().handle(),
+                            sTextureSamplerUniforms[boundTextures]
+                                .get()
+                                .handle(),
                             flags);
 
                         tt = static_cast<DrawableMeshUniforms::TextureType>(j);
@@ -322,6 +340,36 @@ public:
             }
         }
         return boundTextures;
+    }
+
+    /**
+     * @brief Binds an empty texture to the stages that the surface shaders
+     * declare, but the current draw does not use. Some backends (e.g. Metal)
+     * require a texture in every declared stage, also if it is never sampled.
+     *
+     * @param[in] firstStage: the first stage without a 2D texture
+     * @param[in] cubemaps: if true, also the cubemaps are not used
+     */
+    void bindEmptyTextures(uint firstStage, bool cubemaps) const
+    {
+        const Context& ctx = Context::instance();
+
+        for (uint i = firstStage; i < VCL_MRB_MAX_TEXTURES; ++i) {
+            bgfx::setTexture(
+                i,
+                sTextureSamplerUniforms[i].get().handle(),
+                ctx.emptyTexture());
+        }
+        if (cubemaps) {
+            bgfx::setTexture(
+                VCL_MRB_CUBEMAP0,
+                sIrradianceSamplerUniform.get().handle(),
+                ctx.emptyCubemap());
+            bgfx::setTexture(
+                VCL_MRB_CUBEMAP1,
+                sSpecularSamplerUniform.get().handle(),
+                ctx.emptyCubemap());
+        }
     }
 
     void updateEdgeSettings(const MeshRenderSettings& mrs)
@@ -594,13 +642,7 @@ private:
         Base::fillTriangleNormals(mesh, buffer);
 
         mTriangleNormalBuffer.create(
-            buffer,
-            nt * 3,
-            bgfx::Attrib::Normal,
-            1,
-            PrimitiveType::FLOAT,
-            false,
-            releaseFn);
+            buffer, nt * 3, PrimitiveType::FLOAT, releaseFn);
     }
 
     void setTriangleColorsBuffer(const MeshType& mesh) // override
@@ -612,14 +654,7 @@ private:
 
         Base::fillTriangleColors(mesh, buffer, Color::Format::ABGR);
 
-        mTriangleColorBuffer.create(
-            buffer,
-            nt,
-            bgfx::Attrib::Color0,
-            4,
-            PrimitiveType::UCHAR,
-            true,
-            releaseFn);
+        mTriangleColorBuffer.create(buffer, nt, PrimitiveType::UINT, releaseFn);
     }
 
     void setEdgeIndicesBuffer(const MeshType& mesh) // override
@@ -633,8 +668,8 @@ private:
             Context::getAllocatedBufferAndReleaseFn<uint>(ne * 2);
         Base::fillEdgeIndices(mesh, buffer);
 
-        IndexBuffer indexBuff;
-        indexBuff.create(buffer, ne * 2, releaseFn);
+        RawBuffer indexBuff;
+        indexBuff.create(buffer, ne * 2, PrimitiveType::UINT, releaseFn);
         mEdgeLines.setIndices(ne * 2, std::move(indexBuff));
 
         // to avoid z-fighting with filled triangles
@@ -648,14 +683,8 @@ private:
             Context::getAllocatedBufferAndReleaseFn<float>(ne * 3);
         Base::fillEdgeNormals(mesh, buffer);
 
-        VertexBuffer lNormsBuff;
-        lNormsBuff.create(
-            buffer,
-            ne,
-            bgfx::Attrib::Normal,
-            3,
-            PrimitiveType::FLOAT,
-            releaseFn);
+        RawBuffer lNormsBuff;
+        lNormsBuff.create(buffer, ne * 3, PrimitiveType::FLOAT, releaseFn);
         mEdgeLines.setLineNormals(ne, std::move(lNormsBuff));
     }
 
@@ -666,8 +695,8 @@ private:
             Context::getAllocatedBufferAndReleaseFn<uint>(ne);
         Base::fillEdgeColors(mesh, buffer, Color::Format::ABGR);
 
-        IndexBuffer lColsBuff;
-        lColsBuff.create(buffer, ne, releaseFn);
+        RawBuffer lColsBuff;
+        lColsBuff.create(buffer, ne, PrimitiveType::UINT, releaseFn);
         mEdgeLines.setLineColors(ne, std::move(lColsBuff));
     }
 
@@ -687,8 +716,8 @@ private:
             Context::getAllocatedBufferAndReleaseFn<uint>(nw * 2);
         Base::fillWireframeIndices(mesh, buffer);
 
-        IndexBuffer indexBuff;
-        indexBuff.create(buffer, nw * 2, releaseFn);
+        RawBuffer indexBuff;
+        indexBuff.create(buffer, nw * 2, PrimitiveType::UINT, releaseFn);
         mWireframeLines.setIndices(nw * 2, std::move(indexBuff));
 
         // to avoid z-fighting with filled triangles

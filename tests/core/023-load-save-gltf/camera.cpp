@@ -1,11 +1,11 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-#include "common.h"
+#include "temp_dir_guard.h"
 
 #include <vclib/io.h>
 #include <vclib/space.h>
@@ -194,8 +194,8 @@ TEMPLATE_TEST_CASE(
 
     SECTION("Load camera with TRS rotation")
     {
-        GltfTestTempDirGuard tmpDir("vclib_test_camera_trs");
-        const auto           gltfPath = tmpDir.path / "trs_camera.gltf";
+        TempDirGuard tmpDir("vclib_test_camera_trs");
+        const auto   gltfPath = tmpDir.path / "trs_camera.gltf";
 
         // +90 deg around Y rotates local forward (0, 0, -1) to (-1, 0, 0)
         const double s = std::sin(std::numbers::pi / 4.0);
@@ -238,7 +238,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("Save and reload single and multiple cameras (.gltf and .glb)")
     {
-        GltfTestTempDirGuard tmpDir("vclib_test_camera_roundtrip");
+        TempDirGuard tmpDir("vclib_test_camera_roundtrip");
 
         auto perspCam = makeOrthonormalCamera<CameraType>(
             CameraType::ProjectionMode::PERSPECTIVE,

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -92,14 +92,12 @@ public:
                                 "Classic", nullptr, &classicChecked)) {
                             viewerSettings.renderMode = RenderMode::CLASSIC;
                             Base::setViewerSettings(viewerSettings);
-                            Base::requestUpdate();
                         }
                         bool pbrChecked =
                             (viewerSettings.renderMode == RenderMode::PBR);
                         if (ImGui::MenuItem("PBR", nullptr, &pbrChecked)) {
                             viewerSettings.renderMode = RenderMode::PBR;
                             Base::setViewerSettings(viewerSettings);
-                            Base::requestUpdate();
                         }
                         ImGui::EndMenu();
                     }
@@ -120,7 +118,6 @@ public:
                         &mShowViewerSettings)) {
                     if (mViewerSettingsPanel.draw(viewerSettings)) {
                         Base::setViewerSettings(viewerSettings);
-                        Base::requestUpdate();
                     }
                 }
                 ImGui::End();

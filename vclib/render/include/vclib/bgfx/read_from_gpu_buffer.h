@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -8,8 +8,8 @@
 #ifndef VCL_BGFX_READ_FROM_GPU_BUFFER_H
 #define VCL_BGFX_READ_FROM_GPU_BUFFER_H
 
+#include <vclib/bgfx/buffers/compute_buffer.h>
 #include <vclib/bgfx/buffers/frame_buffer.h>
-#include <vclib/bgfx/buffers/index_buffer.h>
 #include <vclib/bgfx/context.h>
 #include <vclib/bgfx/uniform.h>
 #include <vclib/render/read_buffer_types.h>
@@ -275,7 +275,8 @@ public:
      * @brief Dispatch the buffer-to-texture compute shader, blit the result to
      * the CPU-readable texture, and schedule bgfx readback.
      *
-     * @param[in] buf: The source index buffer (must be compute-capable).
+     * @param[in] buf: The source compute buffer (must be valid and created with
+     * `BGFX_BUFFER_COMPUTE_READ`).
      * @param[in] elementCount: Number of elements to copy.
      * @param[in] elementBitSize: Bit width of each element.
      * @param[in] callback: Called by performRead() when data is available.
@@ -284,10 +285,10 @@ public:
      * performRead() or getResultsCopy(). Returns 0 on failure.
      */
     uint submit(
-        const IndexBuffer& buf,
-        uint               elementCount,
-        uint               elementBitSize,
-        CallbackReadBuffer callback);
+        const ComputeBuffer& buf,
+        uint                 elementCount,
+        uint                 elementBitSize,
+        CallbackReadBuffer   callback);
 
     // -------------------------------------------------------------------------
     // Common: result delivery
@@ -302,6 +303,12 @@ public:
      * state has been reset), false if data is not yet available.
      */
     bool performRead(uint32_t currFrame);
+
+    /**
+     * @brief Clears any stored completion callback without altering GPU
+     * readback state (used when the owner of an in-flight readback is closing).
+     */
+    void clearCallback() { mReadCallback = nullptr; }
 
     // -------------------------------------------------------------------------
     // COMPUTE_BUFFER: direct result access

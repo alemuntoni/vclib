@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -41,10 +41,10 @@ void main()
     // Calculate world position: center + offset
     vec2 vLocalPos = centerPos + offset;
 
-    // Convert from screen space (0..1) to clip space (-1..1)
+    // Convert from viewport coordinates (0..viewRect.zw) to clip space (-1..1)
     gl_Position = vec4(
-        (vLocalPos.x - u_viewRect.x) / u_viewRect.z * 2.0 - 1.0,
-        1.0 - (vLocalPos.y - u_viewRect.y) / u_viewRect.w * 2.0,
+        vLocalPos.x / u_viewRect.z * 2.0 - 1.0,
+        1.0 - vLocalPos.y / u_viewRect.w * 2.0,
         0.0,
         1.0);
 

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -143,8 +143,8 @@ public:
         mPosBuf.update(0, bgfx::copy(&temp[0], 8 * sizeof(float)));
         mPosBuf.bind(0);
 
-        ScreenSpaceBoxUniforms::setColor(mColor);
-        ScreenSpaceBoxUniforms::bind();
+        detail::ScreenSpaceBoxUniforms::setColor(mColor);
+        detail::ScreenSpaceBoxUniforms::bind();
 
         bgfx::submit(
             viewId,

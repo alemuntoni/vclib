@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -231,6 +231,7 @@ public:
         mViewerSettings = settings;
         DRA::DRW::setCanvasDefaultClearColor(
             derived(), settings.backgroundColor);
+        requestUpdate();
     }
 
     void loadSettings(const nlohmann::json& j)
@@ -245,6 +246,7 @@ public:
                 if (editor)
                     editor->loadSettings(j["Editors"]);
             }
+            requestUpdate();
         }
     }
 
@@ -287,11 +289,16 @@ public:
         return editor;
     }
 
+    /**
+     * @brief Tells the editors that the drawable objects have changed, and asks
+     * for a paint.
+     */
     void refreshEditors()
     {
         for (std::shared_ptr<EditorType>& editor : mEditors) {
             editor->refresh();
         }
+        requestUpdate();
     }
 
     /**
@@ -388,7 +395,6 @@ public:
             return false;
         mDrawList->erase(id);
         refreshEditors();
-        requestUpdate();
         return true;
     }
 
@@ -433,7 +439,6 @@ public:
     {
         mDrawList->clear();
         refreshEditors();
-        requestUpdate();
     }
 
     /**
@@ -507,6 +512,7 @@ public:
     {
         mViewerSettings.backgroundColor = color;
         DRA::DRW::setCanvasDefaultClearColor(derived(), color);
+        requestUpdate();
     }
 
     void onInit(uint) override
@@ -739,6 +745,11 @@ public:
         return DRA::DRW::canvasFrameBuffer(derived());
     }
 
+    auto canvasFrameBufferRect() const
+    {
+        return DRA::DRW::canvasFrameBufferRect(derived());
+    }
+
     auto canvasSize() const { return DRA::DRW::canvasSize(derived()); }
 
     auto dpiScale() const { return DRA::DRW::dpiScale(derived()); }
@@ -775,13 +786,12 @@ public:
                 return;
             }
 
-            // unproject the point (p is in window coordinates, top-left origin)
+            // unproject the point, given from the top left corner
             const Point3f winPos(p.x(), p.y(), depth);
             auto          unproj = unprojectWindowPosition(
                 winPos, MatrixType(proj * view), vp, homogeneousNDC);
 
             this->focus(unproj);
-            requestUpdate();
         };
 
         mReadRequested =
@@ -792,10 +802,10 @@ public:
 
     /**
      * @brief Requests the canvas to read the Object ID, Custom ID, and Element
-     * ID at the given window coordinates.
+     * ID at the given point.
      *
-     * @param[in] x: The x coordinate of the point, in window pixels.
-     * @param[in] y: The y coordinate of the point, in window pixels.
+     * @param[in] x: The x coordinate of the point, in the canvas.
+     * @param[in] y: The y coordinate of the point, in the canvas.
      * @param[in] idCallback: Callback invoked asynchronously with
      * `(objectId, customId, elementId)`, where `objectId` is unpacked from the
      * lower 16 bits and `customId` from the upper 16 bits of the first 32-bit

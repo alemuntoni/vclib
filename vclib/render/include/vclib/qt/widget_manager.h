@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -299,7 +299,9 @@ protected:
             vcl::qt::fromQt(event->button()),
             event->pos().x() * pixelRatio(),
             event->pos().y() * pixelRatio());
-        Base::mouseDoubleClickEvent(event);
+        // Base::mouseDoubleClickEvent() would call the mousePressEvent() of
+        // this class: the drawers would receive a press too, without a release
+        Base::mousePressEvent(event);
         update();
     }
 

@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -29,25 +29,19 @@ public:
     // The RenderApp constructor calls it (no bgfx window manager defers the
     // initialization): the text member functions can be used once the viewer
     // is constructed.
-    void onInit(uint) override final
-    {
-        const Point2<uint> size = DerivedRenderApp::DRW::canvasSize(derived());
-        mTextView.init(size.x(), size.y());
-    }
+    void onInit(uint) override final { mTextView.init(); }
 
     // the text buffers are destroyed while bgfx is initialized, also when the
     // viewer outlives its application
     void onClose() override final { mTextView.destroy(); }
 
-    void onResize(uint width, uint height) override final
-    {
-        mTextView.resize(width, height);
-    }
-
     void onDraw(uint viewId) override final
     {
-        auto fbh = DerivedRenderApp::DRW::canvasFrameBuffer(derived());
-        mTextView.frame(viewId, fbh);
+        using DRW = DerivedRenderApp::DRW;
+
+        const auto fbh  = DRW::canvasFrameBuffer(derived());
+        const auto rect = DRW::canvasFrameBufferRect(derived());
+        mTextView.frame(viewId, fbh, rect);
     }
 
     // text

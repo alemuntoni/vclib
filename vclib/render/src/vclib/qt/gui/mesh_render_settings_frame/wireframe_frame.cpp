@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -54,9 +54,9 @@ WireframeFrame::WireframeFrame(MeshRenderSettings& settings, QWidget* parent) :
 
     connect(
         mUI->sizeSlider,
-        SIGNAL(valueChanged(int)),
+        SIGNAL(valueChanged(float)),
         this,
-        SLOT(onSizeChanged(int)));
+        SLOT(onSizeChanged(float)));
 }
 
 WireframeFrame::~WireframeFrame()
@@ -77,7 +77,10 @@ void WireframeFrame::updateFrameFromSettings()
         mUI->shadingNoneRadioButton->setChecked(mMRS.isWireframe(SHADING_NONE));
 
         updateColorComboBoxFromSettings();
+        // the slider rounds and limits the width: showing it must not change it
+        const bool b = mUI->sizeSlider->blockSignals(true);
         mUI->sizeSlider->setValue(mMRS.wireframeWidth());
+        mUI->sizeSlider->blockSignals(b);
     }
     else {
         this->setEnabled(false);
@@ -162,7 +165,7 @@ void WireframeFrame::onUserColorChanged(const QColor& c)
     emit settingsUpdated();
 }
 
-void WireframeFrame::onSizeChanged(int value)
+void WireframeFrame::onSizeChanged(float value)
 {
     mMRS.setWireframeWidth(value);
     emit settingsUpdated();

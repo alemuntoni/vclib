@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -7,35 +7,17 @@
 
 #include "run_render_test.h"
 #include "shared_objects.h"
+#include "temp_dir_guard.h"
 
 #include <vclib/io.h>
 
 #include <catch2/catch_approx.hpp>
 
-#include <filesystem>
 #include <string>
 
 static const std::string TEST_NAME = "009-camera-gltf-headless";
 
 namespace {
-
-struct TempDirGuard
-{
-    std::filesystem::path path;
-
-    explicit TempDirGuard(const std::string& name) :
-            path(std::filesystem::temp_directory_path() / name)
-    {
-        std::filesystem::remove_all(path);
-        std::filesystem::create_directories(path);
-    }
-
-    ~TempDirGuard()
-    {
-        std::error_code ec;
-        std::filesystem::remove_all(path, ec);
-    }
-};
 
 void checkCameraEqual(
     const vcl::Camera<float>& actual,
@@ -116,7 +98,7 @@ TEST_CASE("Headless Camera glTF Rendering", "[render][camera][gltf]")
             "save_and_reload_camera_gltf",
             setupDamagedHelmet,
             0.6f,
-            -20.0f,
+            20.0f,
             2,
             0.005f,
             [&](vcl::HeadlessMeshViewer& mv) {
@@ -139,7 +121,7 @@ TEST_CASE("Headless Camera glTF Rendering", "[render][camera][gltf]")
             "save_and_reload_camera_glb",
             setupDamagedHelmet,
             -0.75f,
-            -15.0f,
+            15.0f,
             2,
             0.005f,
             [&](vcl::HeadlessMeshViewer& mv) {
@@ -200,7 +182,7 @@ TEST_CASE(
             setupDamagedHelmet(mv1);
             mv1.fitScene();
             mv1.trackballRotate(vcl::Point3f(0.0f, 1.0f, 0.0f), 0.7f);
-            mv1.trackballZoom(-25.0f);
+            mv1.trackballZoom(25.0f);
             origCam = mv1.camera();
             mv1.screenshot(imgBefore);
             REQUIRE_FALSE(imgBefore.isNull());

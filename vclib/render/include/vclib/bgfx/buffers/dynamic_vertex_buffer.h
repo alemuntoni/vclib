@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -141,7 +141,8 @@ public:
 
         if (vertNum != 0) {
             Context::instance(); // creates the context, if not done yet
-            mHandle = bgfx::createDynamicVertexBuffer(vertNum, layout, flags);
+            setHandle(
+                bgfx::createDynamicVertexBuffer(vertNum, layout, flags), flags);
         }
     }
 
@@ -186,8 +187,8 @@ public:
 
     void update(uint startIndex, const bgfx::Memory* data)
     {
-        if (bgfx::isValid(mHandle)) {
-            bgfx::update(mHandle, startIndex, data);
+        if (bgfx::isValid(handle())) {
+            bgfx::update(handle(), startIndex, data);
         }
     }
 
@@ -199,28 +200,8 @@ public:
      */
     void bind(uint stream) const
     {
-        if (bgfx::isValid(mHandle)) {
-            bgfx::setVertexBuffer(stream, mHandle);
-        }
-    }
-
-    /**
-     * @brief Bind the vertex buffer to the compute shader.
-     *
-     * If the buffer is invalid, it is not bound.
-     *
-     * @param[in] stage: the stage to which the vertex buffer is bound.
-     * @param[in] access: the access type for the buffer.
-     *
-     * @note This function is used to bind the vertex buffer to a compute
-     * shader. It is similar to the bind function, but it uses the
-     * bgfx::setBuffer function to bind the buffer.
-     */
-    void bindCompute(uint stage, bgfx::Access::Enum access = bgfx::Access::Read)
-        const
-    {
-        if (bgfx::isValid(mHandle)) {
-            bgfx::setBuffer(stage, mHandle, access);
+        if (bgfx::isValid(handle())) {
+            bgfx::setVertexBuffer(stream, handle());
         }
     }
 };

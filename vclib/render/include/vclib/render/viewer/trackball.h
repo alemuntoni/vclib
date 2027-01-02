@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -13,6 +13,7 @@
 #include <vclib/algorithms/core.h>
 #include <vclib/space/core.h>
 
+#include <stdexcept>
 #include <variant>
 
 namespace vcl {
@@ -147,25 +148,40 @@ private:
 public:
     TrackBall() { mCamera.setFieldOfViewAdaptingEyeDistance(DEFAULT_FOV_DEG); }
 
-    void reset()
+    /**
+     * @brief Resets the view to a given center and scale, and the directional
+     * light to its default direction.
+     * @param[in] center: The new center of the trackball.
+     * @param[in] scale: The new scale of the trackball.
+     */
+    void reset(
+        const Point3<Scalar>& center = Point3<Scalar>(),
+        Scalar                scale  = 1)
+    {
+        resetView(center, scale);
+        resetDirectionalLight();
+    }
+
+    /**
+     * @brief Resets the view to a given center and scale, leaving the
+     * directional light as it is.
+     * @param[in] center: The new center of the trackball.
+     * @param[in] scale: The new scale of the trackball.
+     */
+    void resetView(
+        const Point3<Scalar>& center = Point3<Scalar>(),
+        Scalar                scale  = 1)
     {
         auto screenSize        = mScreenSize;
         auto currMousePosition = mCurrMousePosition;
         auto prevMousePosition = mPrevMousePosition;
+        auto lightTransform    = mDirectionalLightTransform;
         *this                  = TrackBall();
         setScreenSize(screenSize);
-        mCurrMousePosition = currMousePosition;
-        mPrevMousePosition = prevMousePosition;
-    }
+        mCurrMousePosition         = currMousePosition;
+        mPrevMousePosition         = prevMousePosition;
+        mDirectionalLightTransform = lightTransform;
 
-    /**
-     * @brief Reset the manipulator to a given center and scale.
-     * @param center
-     * @param scale
-     */
-    void reset(const Point3<Scalar>& center, Scalar scale)
-    {
-        reset();
         mTransform.scale(scale);
         mTransform.translate(-center);
     }
@@ -207,14 +223,14 @@ public:
      *
      * The function sets the trackball to match the provided camera.
      * The function does not change the aspect ratio of the trackball camera,
-     * as it may be different from the provided camera.
+     * as it may be different from the provided camera, nor the light.
      *
      * @param[in] cam: The camera to set.
      */
     void setCamera(const Camera<Scalar>& cam)
     {
         // FIXME? check what to do with the aspect ratio (if != 1.0)
-        this->reset();
+        resetView();
         mCamera.projectionMode()     = cam.projectionMode();
         Scalar correctiveScaleFactor = 1.0;
         if (mCamera.projectionMode() ==
@@ -335,11 +351,19 @@ public:
 
     void changeScale(Scalar factor) { mTransform.prescale(factor); }
 
+    /**
+     * @brief Sets the rotation around the current center, that doesn't move.
+     * @param[in] rotation: the new rotation, that replaces the current one.
+     */
     void setRotation(const Quaternion<Scalar>& rotation)
     {
+        const Point3<Scalar> pivot = center();
+
         Affine3<Scalar> tx = Affine3<Scalar>::Identity();
         tx.rotate(rotation).scale(scale());
         mTransform.linear() = tx.linear();
+
+        setCenter(pivot);
     }
 
     void setRotation(const Point3<Scalar>& axis, Scalar angle)
@@ -441,7 +465,8 @@ public:
      *
      * Possible motion types and supported step values are:
      * - ROLL:
-     *   - Scalar (positive counter-clockwise roll, negative otherwise)
+     *   - Scalar, in radians (positive counter-clockwise roll, negative
+     *     otherwise)
      * - SCALE:
      *   - Scalar (positive zoom in, negative zoom out)
      * - ARC:
@@ -914,13 +939,14 @@ private:
     void performScale(Scalar pixelDelta)
     {
         pixelDelta /= 60;
-        const auto factor = std::pow(1.2f, -pixelDelta);
+        const auto factor = std::pow(1.2f, pixelDelta);
         changeScale(factor);
     }
 
     void dragScale()
     {
-        Scalar pixelDelta = mCurrMousePosition.y() - mPrevMousePosition.y();
+        // dragging down zooms in
+        Scalar pixelDelta = mPrevMousePosition.y() - mCurrMousePosition.y();
         performScale(pixelDelta);
     }
 

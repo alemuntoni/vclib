@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -84,7 +84,7 @@ TEST_CASE("Lines Shading Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.f,
-            -150.f);
+            150.f);
     }
 
     SECTION("Shading Smooth")
@@ -104,7 +104,7 @@ TEST_CASE("Lines Shading Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.f,
-            -150.f);
+            150.f);
     }
 }
 
@@ -128,7 +128,7 @@ TEST_CASE("Lines Color Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.f,
-            -150.f);
+            150.f);
     }
 
     SECTION("Color Mesh")
@@ -151,7 +151,7 @@ TEST_CASE("Lines Color Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.f,
-            -150.f);
+            150.f);
     }
 
     SECTION("Color Vertex")
@@ -171,7 +171,7 @@ TEST_CASE("Lines Color Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.f,
-            -150.f);
+            150.f);
     }
 
     SECTION("Color Edge")
@@ -191,7 +191,7 @@ TEST_CASE("Lines Color Modes")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.f,
-            -150.f);
+            150.f);
     }
 }
 
@@ -226,7 +226,7 @@ TEST_CASE("Lines Selection")
                 mv.pushDrawableObject(std::move(mesh));
             },
             0.f,
-            -150.f);
+            150.f);
     }
 }
 
@@ -248,12 +248,12 @@ TEST_CASE("Lines Small Counts")
                     vcl::Color::Yellow,
                     vcl::Color::Cyan};
 
-                for (double y = 0; uint n : {1, 2, 5}) {
+                for (double y = 0; vcl::uint n : {1, 2, 5}) {
                     // two vertices per line
                     std::vector<vcl::Point3d> left, right;
                     std::vector<vcl::Point3d> vertNormals, lineNormals;
                     std::vector<vcl::Color>   vertColors;
-                    for (uint i = 0; i < n; ++i, y += 1.0) {
+                    for (vcl::uint i = 0; i < n; ++i, y += 1.0) {
                         const auto normal =
                             vcl::Point3d(0.0, double(i), 2.0).normalized();
 
@@ -295,8 +295,8 @@ TEST_CASE("Lines Small Counts")
             TEST_NAME, "small_counts_mesh", [](vcl::HeadlessMeshViewer& mv) {
                 vcl::EdgeMesh em;
                 em.enableEdgeNormal();
-                for (uint i = 0; i < 5; ++i) {
-                    const uint v = em.addVertices(
+                for (vcl::uint i = 0; i < 5; ++i) {
+                    const vcl::uint v = em.addVertices(
                         vcl::Point3d(0.0, i, 0.0), vcl::Point3d(5.0, i, 0.0));
                     em.edge(em.addEdge(v, v + 1)).normal() =
                         vcl::Point3d(0.0, i, 2.0).normalized();

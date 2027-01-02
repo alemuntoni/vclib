@@ -1,10 +1,11 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+#include "qt_wait.h"
 #include "window_test.h"
 
 #include <vclib/qt/application.h>
@@ -15,8 +16,6 @@
 #include <vclib/render/drawers/viewer_drawer.h>
 #include <vclib/render/render_app.h>
 
-#include <QElapsedTimer>
-#include <QThread>
 #ifdef VCLIB_RENDER_BACKEND_OPENGL2
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
@@ -150,14 +149,8 @@ public:
 template<typename Window>
 bool waitForPaint(Window& window, unsigned before)
 {
-    QElapsedTimer timer;
-    timer.start();
-    while (window.paints == before && timer.elapsed() < 3000) {
-        window.update();
-        QCoreApplication::processEvents();
-        QThread::msleep(5);
-    }
-    return window.paints > before && window.valid;
+    return waitFor(window, [&] { return window.paints > before; }) &&
+           window.valid;
 }
 
 template<typename Window>

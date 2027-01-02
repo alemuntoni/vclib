@@ -1,5 +1,5 @@
 // VCLib - Visual Computing Library
-// Copyright (C) 2021-2026 Visual Computing Lab, ISTI - CNR.
+// Copyright (C) 2021-2027 Visual Computing Lab, ISTI - CNR.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
@@ -9,6 +9,8 @@
 #define VCL_QT_GUI_FLOAT_SLIDER_H
 
 #include <QSlider>
+
+#include <cmath>
 
 namespace vcl::qt {
 
@@ -39,27 +41,17 @@ public:
 
     float value() const { return QSlider::value() * STEP; }
 
-    void setMinimum(float min)
-    {
-        QSlider::setMinimum(static_cast<int>(min / STEP));
-    }
+    void setMinimum(float min) { QSlider::setMinimum(toSteps(min)); }
 
-    void setMaximum(float max)
-    {
-        QSlider::setMaximum(static_cast<int>(max / STEP));
-    }
+    void setMaximum(float max) { QSlider::setMaximum(toSteps(max)); }
 
 public slots:
 
-    void setValue(float value)
-    {
-        QSlider::setValue(static_cast<int>(value / STEP));
-    }
+    void setValue(float value) { QSlider::setValue(toSteps(value)); }
 
     void setRange(float min, float max)
     {
-        QSlider::setRange(
-            static_cast<int>(min / STEP), static_cast<int>(max / STEP));
+        QSlider::setRange(toSteps(min), toSteps(max));
     }
 
 signals:
@@ -72,6 +64,9 @@ private slots:
         float floatValue = value * STEP;
         emit valueChanged(floatValue);
     }
+
+private:
+    int toSteps(float value) const { return std::lround(value / STEP); }
 };
 
 } // namespace vcl::qt
