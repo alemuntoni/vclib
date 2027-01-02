@@ -767,3 +767,89 @@ TEST_CASE(
         // readback still pending.
     }
 }
+
+TEST_CASE(
+    "Context view ordering preserves host < panel < TextView after view-ID "
+    "recycling")
+{
+    vcl::HeadlessApplication app;
+    auto&                    ctx = vcl::Context::instance();
+
+    constexpr vcl::uint     W         = 256;
+    constexpr vcl::uint     H         = 128;
+    bgfx::FrameBufferHandle sharedFbh = ctx.createOffscreenFramebuffer(W, H);
+    REQUIRE(bgfx::isValid(sharedFbh));
+
+    // Simulate two windows opening and the first closing so a lower view ID
+    // is recycled before a panel is created for the second window.
+    const bgfx::ViewId firstWindowView  = ctx.requestViewId();
+    const bgfx::ViewId secondWindowView = ctx.requestViewId();
+    REQUIRE(firstWindowView < secondWindowView);
+    ctx.releaseViewId(firstWindowView);
+
+    {
+        // Panel gets the recycled view ID (which is < secondWindowView).
+        OverlayApp panel("Recycled Panel", 0, 0);
+        const bgfx::ViewId panelView =
+            bgfx::ViewId(OverlayApp::DRW::canvasViewId(&panel));
+        REQUIRE(panelView == firstWindowView);
+        REQUIRE(panelView < secondWindowView);
+
+        ctx.orderViewsAfter(secondWindowView, {panelView});
+
+        constexpr vcl::CanvasRect area {64, 16, 128, 96};
+        panel.giveParentSurface({{W, H}, area, sharedFbh});
+        panel.setClearColor(vcl::Color(20, 180, 40, 255));
+        panel.setBox(vcl::Box2d());
+        panel.enableText(true);
+        panel.setTextFont(vcl::VclFont::DROID_SANS, 20);
+        panel.appendStaticText({12.0f, 36.0f}, "ORDER", vcl::Color::White);
+
+        // Host clears the entire shared framebuffer to Blue on
+        // secondWindowView, while panel draws Green + White text on panelView
+        // (< secondWindowView). Without custom view ordering, secondWindowView
+        // would execute after panelView and overwrite the panel with Blue.
+        bgfx::setViewFrameBuffer(secondWindowView, sharedFbh);
+        bgfx::setViewRect(secondWindowView, 0, 0, uint16_t(W), uint16_t(H));
+        bgfx::setViewClear(
+            secondWindowView,
+            BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH | BGFX_CLEAR_STENCIL,
+            vcl::Color(vcl::Color::Blue).rgba());
+        bgfx::touch(secondWindowView);
+
+        panel.paintOnce();
+        ctx.submitFrame();
+
+        const auto pixels =
+            readBackBGRA8Texture(bgfx::getTexture(sharedFbh, 0), W, H);
+
+        // Outside the panel area must show the host's Blue clear.
+        const vcl::Color outside = pixelAt(pixels, W, 10, 10);
+        REQUIRE(outside.blue() > 240);
+        REQUIRE(outside.red() < 15);
+        REQUIRE(outside.green() < 15);
+
+        // Inside the panel area (away from text) must show the panel's Green
+        // clear, proving secondWindowView ran before panelView.
+        const vcl::Color insideBg = pixelAt(pixels, W, area.x + 110, area.y + 80);
+        REQUIRE(insideBg.green() > 160);
+        REQUIRE(insideBg.blue() < 60);
+
+        // White text pixels must appear inside the panel area, proving TextView
+        // executed after panelView as well.
+        vcl::uint whitePixels = 0;
+        for (vcl::uint y = area.y; y < area.y + area.height; ++y) {
+            for (vcl::uint x = area.x; x < area.x + area.width; ++x) {
+                const vcl::Color c = pixelAt(pixels, W, x, y);
+                if (c.red() > 180 && c.green() > 180 && c.blue() > 180)
+                    ++whitePixels;
+            }
+        }
+        REQUIRE(whitePixels > 15);
+    }
+
+    ctx.releaseViewId(secondWindowView);
+    bgfx::destroy(sharedFbh);
+    ctx.submitFrame();
+    ctx.submitFrame();
+}

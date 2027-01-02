@@ -16,6 +16,10 @@
 #include <vclib/bgfx/read_from_gpu_buffer.h>
 #include <vclib/bgfx/uniform.h>
 
+#include <algorithm>
+#include <functional>
+#include <queue>
+
 #include <array>
 #include <stdexcept>
 
@@ -151,7 +155,7 @@ bool Context::supportsCompute() const
 bgfx::ViewId Context::requestViewId(bool highPriority)
 {
     std::lock_guard<std::mutex> lock(mViewMutex);
-    bgfx::ViewId                viewId = BGFX_INVALID_HANDLE;
+    bgfx::ViewId                viewId = BGFX_INVALID_VIEW;
     if (mViewSet.size() > 0) {
         std::set<bgfx::ViewId>::iterator it;
         if (highPriority)
@@ -167,10 +171,174 @@ bgfx::ViewId Context::requestViewId(bool highPriority)
     return viewId;
 }
 
+bgfx::ViewId Context::requestViewIdAfter(bgfx::ViewId minViewId)
+{
+    std::lock_guard<std::mutex> lock(mViewMutex);
+    auto                        it = mViewSet.upper_bound(minViewId);
+    if (it == mViewSet.end())
+        return BGFX_INVALID_VIEW;
+
+    const bgfx::ViewId viewId = *it;
+    mViewSet.erase(it);
+    bgfx::resetView(viewId);
+    return viewId;
+}
+
 void Context::releaseViewId(bgfx::ViewId viewId)
 {
     std::lock_guard<std::mutex> lock(mViewMutex);
     mViewSet.insert(viewId);
+
+    bool orderChanged = mOrderedChildren.erase(viewId) > 0;
+    for (auto it = mOrderedChildren.begin(); it != mOrderedChildren.end();) {
+        const auto erased = std::erase(it->second, viewId);
+        if (erased > 0)
+            orderChanged = true;
+        if (it->second.empty())
+            it = mOrderedChildren.erase(it);
+        else
+            ++it;
+    }
+
+    if (orderChanged)
+        applyViewOrderLocked();
+}
+
+void Context::orderViewsAfter(
+    bgfx::ViewId                     anchor,
+    const std::vector<bgfx::ViewId>& views)
+{
+    std::lock_guard<std::mutex> lock(mViewMutex);
+    const uint16_t numViews = uint16_t(bgfx::getCaps()->limits.maxViews);
+    if (anchor >= numViews)
+        return;
+
+    std::vector<bgfx::ViewId> filtered;
+    filtered.reserve(views.size());
+    for (bgfx::ViewId v : views) {
+        if (v < numViews && v != anchor &&
+            std::find(filtered.begin(), filtered.end(), v) == filtered.end()) {
+            filtered.push_back(v);
+        }
+    }
+
+    if (filtered.empty()) {
+        if (mOrderedChildren.erase(anchor) > 0)
+            applyViewOrderLocked();
+        return;
+    }
+
+    auto& entry = mOrderedChildren[anchor];
+    if (entry != filtered) {
+        entry = std::move(filtered);
+        applyViewOrderLocked();
+    }
+}
+
+void Context::orderViewAfter(bgfx::ViewId anchor, bgfx::ViewId view)
+{
+    std::lock_guard<std::mutex> lock(mViewMutex);
+    const uint16_t numViews = uint16_t(bgfx::getCaps()->limits.maxViews);
+    if (anchor >= numViews || view >= numViews || anchor == view)
+        return;
+
+    auto& entry = mOrderedChildren[anchor];
+    if (std::find(entry.begin(), entry.end(), view) == entry.end()) {
+        entry.push_back(view);
+        applyViewOrderLocked();
+    }
+}
+
+void Context::applyViewOrderLocked()
+{
+    const uint16_t numViews = uint16_t(bgfx::getCaps()->limits.maxViews);
+
+    bool needsCustomOrder = false;
+    for (const auto& [anchor, children] : mOrderedChildren) {
+        if (anchor >= numViews)
+            continue;
+        bgfx::ViewId prev = anchor;
+        for (bgfx::ViewId child : children) {
+            if (child >= numViews || child == prev)
+                continue;
+            if (child <= prev) {
+                needsCustomOrder = true;
+                break;
+            }
+            prev = child;
+        }
+        if (needsCustomOrder)
+            break;
+    }
+
+    if (!needsCustomOrder) {
+        if (mCustomViewOrderActive) {
+            bgfx::setViewOrder(0, UINT16_MAX, nullptr);
+            mCustomViewOrderActive = false;
+        }
+        return;
+    }
+
+    std::vector<std::vector<bgfx::ViewId>> adj(numViews);
+    std::vector<uint16_t>                  inDegree(numViews, 0);
+
+    auto addEdge = [&](bgfx::ViewId u, bgfx::ViewId v) {
+        if (u >= numViews || v >= numViews || u == v)
+            return;
+        auto& neighbors = adj[u];
+        if (std::find(neighbors.begin(), neighbors.end(), v) ==
+            neighbors.end()) {
+            neighbors.push_back(v);
+            ++inDegree[v];
+        }
+    };
+
+    for (const auto& [anchor, children] : mOrderedChildren) {
+        if (anchor >= numViews)
+            continue;
+        bgfx::ViewId prev = anchor;
+        for (bgfx::ViewId child : children) {
+            if (child >= numViews || child == anchor || child == prev)
+                continue;
+            addEdge(anchor, child);
+            if (prev != anchor)
+                addEdge(prev, child);
+            prev = child;
+        }
+    }
+
+    std::priority_queue<
+        bgfx::ViewId,
+        std::vector<bgfx::ViewId>,
+        std::greater<bgfx::ViewId>>
+        ready;
+    for (bgfx::ViewId v = 0; v < numViews; ++v) {
+        if (inDegree[v] == 0)
+            ready.push(v);
+    }
+
+    std::vector<bgfx::ViewId> order;
+    order.reserve(numViews);
+    while (!ready.empty()) {
+        const bgfx::ViewId u = ready.top();
+        ready.pop();
+        order.push_back(u);
+        for (bgfx::ViewId v : adj[u]) {
+            if (--inDegree[v] == 0)
+                ready.push(v);
+        }
+    }
+
+    // Defensive fallback if a caller ever introduced a cycle.
+    if (order.size() < numViews) {
+        for (bgfx::ViewId v = 0; v < numViews; ++v) {
+            if (inDegree[v] > 0)
+                order.push_back(v);
+        }
+    }
+
+    bgfx::setViewOrder(0, numViews, order.data());
+    mCustomViewOrderActive = true;
 }
 
 bool Context::isDefaultWindow(void* windowHandle) const

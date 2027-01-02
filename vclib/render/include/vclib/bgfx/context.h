@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -45,8 +46,10 @@ class Context
 
     // ordered set of views (high priority from top, low priority at the
     // bottom)
-    std::set<bgfx::ViewId> mViewSet;
-    std::mutex             mViewMutex;
+    std::set<bgfx::ViewId>                             mViewSet;
+    std::map<bgfx::ViewId, std::vector<bgfx::ViewId>>  mOrderedChildren;
+    bool                                               mCustomViewOrderActive = false;
+    std::mutex                                         mViewMutex;
 
     Callback        mCallBack;
     FontManager*    mFontManager    = nullptr;
@@ -173,12 +176,41 @@ public:
     bgfx::ViewId requestViewId(bool highPriority = true);
 
     /**
-     * @brief Gives back a view returned by requestViewId(), that can then be
-     * returned again.
+     * @brief Returns the lowest available view id strictly greater than
+     * @p minViewId, or `BGFX_INVALID_VIEW` if none is available.
+     *
+     * Useful for overlays (such as text) that must execute after a given parent
+     * view even when lower view ids have been recycled.
+     */
+    bgfx::ViewId requestViewIdAfter(bgfx::ViewId minViewId);
+
+    /**
+     * @brief Gives back a view returned by requestViewId() or
+     * requestViewIdAfter(), that can then be returned again, and clears any
+     * view-ordering constraints referencing it.
      *
      * @param[in] viewId: the id of the view.
      */
     void releaseViewId(bgfx::ViewId viewId);
+
+    /**
+     * @brief Ensures that every view in @p views executes after @p anchor (and
+     * in the given relative order), updating `bgfx::setViewOrder()` whenever
+     * natural ascending view ids do not already satisfy all active constraints.
+     *
+     * Passing an empty @p views vector clears the constraint anchored at
+     * @p anchor.
+     */
+    void orderViewsAfter(
+        bgfx::ViewId                     anchor,
+        const std::vector<bgfx::ViewId>& views);
+
+    /**
+     * @brief Appends a single ordering constraint ensuring @p view executes
+     * after @p anchor, preserving any existing views already ordered after
+     * @p anchor.
+     */
+    void orderViewAfter(bgfx::ViewId anchor, bgfx::ViewId view);
 
     /**
      * @brief Create a framebuffer with with 2 attachments (color and depth)
@@ -304,6 +336,8 @@ private:
     ~Context();
 
     void releaseWaitingReadbacks(uint32_t currentFrame);
+
+    void applyViewOrderLocked();
 
     static uint resetFlags();
 

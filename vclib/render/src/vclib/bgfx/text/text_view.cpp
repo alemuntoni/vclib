@@ -107,8 +107,11 @@ void TextView::frame(
 
     auto it = mViews.find(parentViewId);
     if (it == mViews.end()) {
-        myView               = ctx.requestViewId();
+        myView = ctx.requestViewIdAfter(parentViewId);
+        if (!ctx.isValidViewId(myView))
+            myView = ctx.requestViewId();
         mViews[parentViewId] = myView;
+        ctx.orderViewAfter(parentViewId, myView);
     }
     else {
         myView = it->second;
