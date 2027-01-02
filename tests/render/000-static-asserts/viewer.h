@@ -24,6 +24,10 @@
 #include <vclib/glfw/viewer_window.h>
 #endif
 
+#ifdef VCLIB_WITH_IMGUI
+#include <vclib/imgui/viewer_panel.h>
+#endif
+
 void viewerStaticAsserts()
 {
     using namespace vcl;
@@ -156,6 +160,24 @@ void viewerStaticAsserts()
         MeshViewerConcept<imgui::MeshViewer&&>,
         "imgui::MeshViewer&& does not satisfy the MeshViewerConcept");
 #endif
+#endif
+
+#ifdef VCLIB_WITH_IMGUI
+    static_assert(
+        ViewerConcept<imgui::ViewerPanel>,
+        "imgui::ViewerPanel does not satisfy the ViewerConcept");
+    static_assert(
+        ViewerConcept<const imgui::ViewerPanel>,
+        "const imgui::ViewerPanel does not satisfy the ViewerConcept");
+    static_assert(
+        ViewerConcept<imgui::ViewerPanel&>,
+        "imgui::ViewerPanel& does not satisfy the ViewerConcept");
+    static_assert(
+        ViewerConcept<const imgui::ViewerPanel&>,
+        "const imgui::ViewerPanel& does not satisfy the ViewerConcept");
+    static_assert(
+        ViewerConcept<imgui::ViewerPanel&&>,
+        "imgui::ViewerPanel&& does not satisfy the ViewerConcept");
 #endif
 }
 
